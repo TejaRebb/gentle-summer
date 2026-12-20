@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Marginalia — notes, tasks & gentle nagging</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%231a1a1a'/><text x='50' y='72' font-family='Georgia,serif' font-size='64' text-anchor='middle' fill='%23f5f1ea'>M</text></svg>">
+<link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="finance.css?v=9">
+  <link rel="stylesheet" href="pickers.css?v=5">
+  <link rel="stylesheet" href="kept.css?v=2">
+  <link rel="stylesheet" href="plate.css?v=897852931">
+  <link rel="stylesheet" href="life.css?v=1">
+  <link rel="stylesheet" href="daybook.css?v=12">
+  <link rel="stylesheet" href="notes.css?v=8">
+  <link rel="stylesheet" href="calendar.css?v=1">
+  <link rel="stylesheet" href="watch.css?v=3">
+  <link rel="stylesheet" href="watch-shelf.css?v=11">
+  <link rel="stylesheet" href="cinemas.css?v=11">
+  <link rel="stylesheet" href="cin-pz.css?v=1"><link rel="stylesheet" href="cin-detail.css?v=14"><link rel="stylesheet" href="cin-book.css?v=1"><link rel="stylesheet" href="cin-book2.css?v=10"><link rel="stylesheet" href="cin-film.css?v=2">
+  <link rel="stylesheet" href="restaurants.css?v=17">
+  <link rel="stylesheet" href="vouchers.css?v=7">
+<link rel="stylesheet" href="grocery.css?v=5">
+  <link rel="stylesheet" href="vault.css?v=9">
+  <link rel="stylesheet" href="travel.css?v=2">
+  <link rel="stylesheet" href="travel-home.css?v=10">
+  <link rel="stylesheet" href="travel-trip.css?v=15">
+  <link rel="stylesheet" href="apps.css?v=1">
+</head>
+<body>
+<div id="progress"></div>
+<div class="shell">
+
+  <nav class="toc">
+    <div class="brand">Marginalia.</div>
+    <div class="sub">Notes, tasks &amp; gentle nagging</div>
+    <div class="mode" role="tablist" aria-label="Mode">
+      <a href="#/today" data-mode="life" role="tab">Life</a>
+      <a href="#/accounts" data-mode="finance" role="tab">Finance</a>
+      <span class="mode-pill"></span>
+    </div>
+    <ol id="finNav">
+      <li><a href="#/accounts" data-view="accounts"><span>Net worth</span></a></li>
+      <li><a href="#/money" data-view="money"><span>This month</span></a></li>
+      <li><a href="#/subs" data-view="subs"><span>Subscriptions</span></a></li>
+      <li><a href="#/assets" data-view="assets"><span>Kept</span></a></li>
+      <li><a href="#/coupons" data-view="coupons"><span>Coupons</span></a></li>
+      <li><a href="#/vouchers" data-view="vouchers"><span>Vouchers</span></a></li>
+      <li><a href="#/plate" data-view="plate"><span>Plate</span></a></li>
+    </ol>
+    <ol id="nav">
+      <li><a href="#/today" data-view="today"><span>Today</span><kbd>1</kbd></a></li>
+      <li class="nav-group">Write</li>
+      <li><a href="#/notebooks" data-view="notebooks"><span>Notebooks</span><kbd>2</kbd></a></li>
+      <li><a href="#/notes" data-view="notes"><span>All notes</span><kbd>3</kbd></a></li>
+      <li><a href="#/tasks/all" data-view="tasks"><span>Tasks &amp; reminders</span><kbd>4</kbd></a></li>
+      <li><a href="#/calendar" data-view="calendar"><span>Calendar</span><kbd>C</kbd></a></li>
+      <li class="nav-group">Watch</li>
+      <li><a href="#/watch/movie" data-view="watch"><span>Watchlist</span><kbd>5</kbd></a></li>
+      <li><a href="#/watched" data-view="watched"><span>Watched</span><kbd>6</kbd></a></li>
+        <li><a href="#/cinemas" data-view="cinemas"><span>Cinemas</span></a></li>
+      <li class="nav-group">Eat</li>
+      <li><a href="#/restaurants" data-view="restaurants"><span>Restaurants</span></a></li>
+      <li><a href="#/grocery" data-view="grocery"><span>Larder</span></a></li>
+      <li class="nav-group">Roam</li>
+      <li><a href="#/travel" data-view="travel"><span>Wanderlog</span><kbd>L</kbd></a></li>
+      <li><a href="#/apps/bus" data-view="apps"><span>Apps</span></a></li>
+      <li class="nav-group">Private</li>
+      <li><a href="#/vault" data-view="vault"><span>The Vault</span></a></li>
+    </ol>
+
+    <div class="nav-section">Quick</div>
+    <button class="ghost" id="navNewNote">New note <kbd>N</kbd></button>
+    <button class="ghost" id="navNewTask">New task <kbd>T</kbd></button>
+
+    <div class="nav-foot" id="navFoot"></div>
+    <div class="hk" id="hk">
+      <div class="hk-panel" role="menu">
+        <div class="hk-title">Housekeeping</div>
+        <div class="hk-cur"><span>Currency</span><div class="cur-seg" id="curSeg"></div></div>
+        <button class="ghost" id="notifyBtn">Notifications</button>
+        <button class="ghost" id="themeBtn">Theme<span class="hk-theme"><i></i></span></button>
+        <button class="ghost" id="exportBtn">Export JSON</button>
+        <label class="ghost file">Import JSON<input type="file" id="importInput" accept="application/json" hidden></label>
+        <button class="ghost" id="helpBtn">Shortcuts <kbd>?</kbd></button>
+      </div>
+      <button class="hk-btn" id="hkBtn" aria-expanded="false" aria-controls="hk">
+        <span>Housekeeping</span><span class="hk-caret"></span>
+      </button>
+    </div>
+  </nav>
+
+  <main id="main" tabindex="-1"></main>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<dialog id="helpDlg">
+  <div class="eyebrow">Keyboard shortcuts</div>
+  <h2>Fingers, meet keys.</h2>
+  <table>
+    <tr><td><kbd>1</kbd> … <kbd>7</kbd></td><td>Today · Notebooks · All notes · Tasks · Watchlist · Watched · Subscriptions</td></tr>
+    <tr><td><kbd>H</kbd></td><td>Housekeeping drawer</td></tr>
+    <tr><td><kbd>N</kbd></td><td>New note (in the open notebook)</td></tr>
+    <tr><td><kbd>B</kbd></td><td>New notebook</td></tr>
+    <tr><td><kbd>W</kbd></td><td>Add to watchlist</td></tr>
+    <tr><td><kbd>T</kbd></td><td>New task (jumps to quick-add)</td></tr>
+    <tr><td><kbd>/</kbd></td><td>Search the current view</td></tr>
+    <tr><td><kbd>Ctrl</kbd> + <kbd>E</kbd></td><td>Toggle note preview</td></tr>
+    <tr><td><kbd>Esc</kbd></td><td>Leave the input you're in</td></tr>
+    <tr><td><kbd>?</kbd></td><td>This dialog</td></tr>
+  </table>
+  <div class="eyebrow" style="margin-top:24px">Quick-add grammar</div>
+  <p class="muted">Type like a human. <code>Call Justas tomorrow 3pm !! #work</code></p>
+  <table>
+    <tr><td><code>today</code> <code>tonight</code> <code>tomorrow</code></td><td>Day (defaults to 9am, tonight to 8pm)</td></tr>
+    <tr><td><code>mon</code> … <code>sunday</code></td><td>Next occurrence of that weekday</td></tr>
+    <tr><td><code>3pm</code> <code>at 9:30am</code> <code>15:45</code></td><td>Time</td></tr>
+    <tr><td><code>in 20m</code> <code>in 2h</code> <code>in 3d</code></td><td>Relative</td></tr>
+    <tr><td><code>!</code> <code>!!</code> <code>!!!</code> / <code>!low</code> <code>!med</code> <code>!high</code></td><td>Priority</td></tr>
+    <tr><td><code>#tag</code></td><td>Tag it</td></tr>
+  </table>
+  <p class="muted">Anything with a date gets a reminder automatically. Click <em>Reminding</em> to mute it.</p>
+  <div class="eyebrow" style="margin-top:24px">Watch grammar</div>
+  Add <code>#tv</code> or <code>#movie</code> to file it.</p>
+    <div class="eyebrow" style="margin-top:24px">Subscription grammar</div>
+    <p class="muted"><code>Netflix 15.49 monthly on the 12th #streaming</code> — price, <code>weekly</code>/<code>monthly</code>/<code>quarterly</code>/<code>yearly</code>, renewal day (or <code>2025-03-01</code>) and a category. You get a nudge the day before it renews.</p>
+  <form method="dialog"><button class="btn">Got it</button></form>
+</dialog>
+
+<script>addEventListener('error', e => { const m = document.getElementById('main'); if (m && !m.children.length) m.innerHTML = '<pre style="white-space:pre-wrap;color:#b3261e;padding:24px">' + (e.message + '\n' + (e.filename || '') + ':' + e.lineno + ':' + e.colno).replace(/</g, '&lt;') + '</pre>'; });</script>
+<script src="cinemas.js?v=31"></script>
+<script src="restaurants.js?v=21"></script>
+<script src="vouchers.js?v=2"></script>
+<script src="grocery.js?v=5"></script>
+  <script src="vault.js?v=6"></script>
+  <script src="apps.js?v=1"></script>
+  <script src="app.js?v=116"></script>
+<script src="pickers.js?v=5"></script>
+</body>
+</html>

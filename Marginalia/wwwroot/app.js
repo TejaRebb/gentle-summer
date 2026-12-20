@@ -1,0 +1,1214 @@
+/* Marginalia — notes, tasks & gentle nagging. */
+(() => {
+  'use strict';
+  const STORE_KEY = 'marginalia.v1';
+  const THEME_KEY = 'marginalia.theme';
+  const INBOX = 'inbox';
+  const SPINES = 8;
+  const DAY = 86400000;
+
+  // ---------------------------------------------------------------- utils
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const startOfDay = (d = new Date()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+  function fmtWhen(ts) {
+    if (!ts) return '';
+    const d = new Date(ts);
+    const diffDays = Math.round((startOfDay(d) - startOfDay()) / DAY);
+    const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    if (diffDays === 0) return `Today ${time}`;
+    if (diffDays === 1) return `Tomorrow ${time}`;
+    if (diffDays === -1) return `Yesterday ${time}`;
+    if (diffDays > 1 && diffDays < 7) return `${d.toLocaleDateString([], { weekday: 'short' })} ${time}`;
+    return `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${time}`;
+  }
+  function fmtAgo(ts) {
+    const s = Math.round((Date.now() - ts) / 1000);
+    if (s < 45) return 'just now';
+    if (s < 3600) return `${Math.round(s / 60)}m ago`;
+    if (s < 86400) return `${Math.round(s / 3600)}h ago`;
+    return `${Math.round(s / 86400)}d ago`;
+  }
+
+  const seed = () => {
+    const now = Date.now();
+    const at = (days, h, m = 0) => { const d = startOfDay(new Date(now + days * DAY)); d.setHours(h, m); return d.getTime(); };
+    return {
+      notebooks: [
+        { id: INBOX, name: 'Loose pages', blurb: 'Where thoughts land before they find a home.', spine: 7, created: now },
+        { id: 'work', name: 'Work', blurb: 'Tickets, decisions, and the occasional existential question.', spine: 1, created: now }
+      ],
+      notes: [
+        {
+          id: uid(), notebookId: INBOX, title: 'Welcome to Marginalia', pinned: true,
+          body: '# Hello, future you.\n\nThis is a note. It saves itself while you type, because you have better things to do than press **Ctrl+S**.\n\n## Things notes can do\n\n- **Bold**, *italic*, \`code\`, and [links](https://example.com)\n- Checklists you can tick in preview:\n- [x] Open Marginalia\n- [ ] Write something brilliant\n- [ ] Turn it into a task\n\n> Notes are for thinking. Tasks are for doing. Reminders are for remembering you were meant to be doing.\n\nPress **Ctrl+E** to flip between writing and reading.'
+        },
+        {
+          id: uid(), notebookId: 'work', title: 'Ticket Bureau — open questions', pinned: false,
+          body: '## Cosmos\n- [ ] New container in \`buying\` or separate DB?\n- [ ] Partition key for \`preticket\`\n\n## Connectivity\n- [ ] How does on-prem Publish PO reach Azure?\n- [x] Function app → Justas\n\n---\nName everything **PreTicket**.'
+        }
+      ],
+      tasks: [
+        { id: uid(), text: 'Meet Justas about the PreTicket Function app', due: at(0, 15), remind: true, pri: 3, tags: ['work'], done: false, created: now, notified: false },
+        { id: uid(), text: 'Read the Global Ticket Bureau KDD decision log', due: at(1, 10), remind: true, pri: 2, tags: ['work'], done: false, created: now, notified: false },
+        { id: uid(), text: 'Water the plant that is technically still alive', due: at(-1, 9), remind: true, pri: 1, tags: ['home'], done: false, created: now, notified: true },
+        { id: uid(), text: 'Someday: learn what EDI850 actually stands for', due: null, remind: false, pri: 1, tags: [], done: false, created: now, notified: false },
+        { id: uid(), text: 'Open Marginalia for the first time', due: null, remind: false, pri: 1, tags: [], done: true, doneAt: now, created: now, notified: false }
+      ],
+      watchlist: [
+        { id: uid(), title: 'Past Lives', year: 2023, kind: 'movie', season: 1, episode: 0, added: now },
+        { id: uid(), title: 'Perfect Days', year: 2023, kind: 'movie', season: 1, episode: 0, added: now },
+        { id: uid(), title: 'Slow Horses', year: 2022, kind: 'tv', season: 1, episode: 2, added: now }
+      ],
+      watched: [
+        { id: uid(), title: 'Heat', year: 1995, kind: 'movie', rating: 5, review: 'Still the best dinner scene ever filmed.', watchedAt: now - 9 * DAY },
+        { id: uid(), title: 'Arrival', year: 2016, kind: 'movie', rating: 4, review: '', watchedAt: now - 3 * DAY },
+        { id: uid(), title: 'The Bear', year: 2022, kind: 'tv', rating: 4, review: 'Yes, chef.', watchedAt: now - DAY }
+      ],
+      subs: [
+        { id: uid(), name: 'Netflix', amount: 649, cycle: 'monthly', start: at(-58, 0), trialEnd: null, next: at(2, 0), category: 'streaming', spine: 0, paused: false, created: now, warned: 0 },
+        { id: uid(), name: 'Spotify', amount: 119, cycle: 'monthly', start: at(-81, 0), trialEnd: null, next: at(9, 0), category: 'music', spine: 2, paused: false, created: now, warned: 0 },
+        { id: uid(), name: 'JioHotstar', amount: 299, cycle: 'monthly', start: at(-2, 0), trialEnd: at(5, 0), next: at(5, 0), category: 'streaming', spine: 5, paused: false, created: now, warned: 0 },
+        { id: uid(), name: 'Gym', amount: 1500, cycle: 'monthly', start: at(-36, 0), trialEnd: null, next: at(24, 0), category: 'fitness', spine: 3, paused: false, created: now, warned: 0 }
+      ],
+      txns: [
+        { id: uid(), type: 'in', amount: 85000, cat: 'Salary', note: 'Salary', at: at(-new Date().getDate() + 1, 10), created: now },
+        { id: uid(), type: 'out', amount: 18000, cat: 'Rent', note: 'Rent', at: at(-new Date().getDate() + 1, 11), created: now },
+        { id: uid(), type: 'out', amount: 2340, cat: 'Groceries', note: 'Big basket', at: at(-1, 18), created: now },
+        { id: uid(), type: 'out', amount: 420, cat: 'Food', note: 'Biryani', at: at(0, 13), created: now }
+      ],
+      budgets: { Food: 6000, Groceries: 8000, Transport: 3000, Shopping: 5000, Entertainment: 2000 },
+      assets: [
+        { id: 'tv', name: 'Living room TV', cost: 45000, bought: at(-90, 0), unit: 150, instead: 'a cinema ticket', screen: true, spine: 1, uses: [], created: now }
+      ],
+      settings: { currency: 'INR', ticket: 150 }
+    };
+  };
+
+  let db;
+  try { db = JSON.parse(localStorage.getItem(STORE_KEY)) || seed(); }
+  catch (err) { console.error('Marginalia: stored data unreadable, starting fresh.', err); db = seed(); }
+  // Fill in anything older data is missing; orphaned notes land on the loose pages.
+  function normalize(d) {
+    d.watchlist ??= []; d.watched ??= []; d.cinemas ??= []; d.restaurants ??= []; d.vouchers ??= []; d.grocery ??= { items: [], orders: [] }; d.trips ??= []; d.subs ??= [];
+    d.settings.currency = 'INR'; d.settings.inr = true;
+    d.settings.ticket ??= 150;
+    d.subs.forEach(s => { s.start ??= s.created || s.next; s.trialEnd ??= null; });
+    d.accounts ??= []; d.accounts.forEach(a => { a.history ??= []; a.spine ??= 0; });
+    d.assets.forEach(a => { a.uses ??= []; a.spine ??= 0; });
+    d.watched.forEach(x => { x.where ??= null; x.assetId ??= null; x.saved ??= 0; });
+    if (!d.notebooks.some(b => b.id === INBOX)) d.notebooks.unshift({ id: INBOX, name: 'Loose pages', blurb: 'Where thoughts land before they find a home.', spine: 7, created: Date.now() });
+    d.notebooks.forEach((b, i) => { delete b.emoji; b.spine ??= i % SPINES; b.blurb ??= ''; });
+    const ids = new Set(d.notebooks.map(b => b.id));
+    d.notes.forEach(n => { if (!ids.has(n.notebookId)) n.notebookId = INBOX; n.tags ??= []; });
+    d.tasks.forEach(t => { t.tags ??= []; t.blockedBy ??= []; t.subs ??= []; });
+    return d;
+  }
+  normalize(db);
+
+  // Keep a slow first insert from racing reminder and integration saves in this tab.
+  let pendingWrite = Promise.resolve();
+  function fetch(url, options) {
+    if (url !== '/api/state' || options?.method !== 'PUT') return window.fetch(url, options);
+    const write = pendingWrite.then(() => window.fetch(url, options));
+    pendingWrite = write.catch(() => {});
+    return write;
+  }
+
+  let saveTimer, serverReady = false;
+  const pushServer = () => {
+    const body = JSON.stringify(db);
+    // keepalive requests are capped at 64KB by browsers; larger bodies fail with a NetworkError.
+    return fetch('/api/state', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, keepalive: body.length < 60000 })
+      .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); })
+      .catch(err => console.warn('Marginalia: server save failed, kept locally.', err));
+  };
+  const save = () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
+      catch (err) { console.error('Marginalia: save failed', err); toast('Save failed', 'Browser storage is full or blocked.'); }
+      if (serverReady) pushServer();
+    }, 150);
+  };
+
+  // The SQLite database is the source of truth; localStorage is a fast cache.
+  fetch('/api/state').then(r => r.status === 200 ? r.json() : null).then(remote => {
+    serverReady = true;
+    if (remote) {
+      db = normalize(remote);
+      localStorage.setItem(STORE_KEY, JSON.stringify(db));
+      if (typeof render === 'function') render();
+    } else pushServer();
+  }).catch(err => console.warn('Marginalia: server unavailable, using local data.', err));
+
+  const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+
+  function parseQuick(raw) {
+    let text = ' ' + raw + ' ';
+    let date = null, hasTime = false, pri = 1;
+    const tags = [];
+    const take = re => { const m = text.match(re); if (m) text = text.replace(m[0], ' '); return m; };
+
+    let m;
+    if ((m = take(/\s!(!!|high|h)\b|\s!!!(?=\s)/i))) pri = 3;
+    else if ((m = take(/\s!(!|med|m)\b|\s!!(?=\s)/i))) pri = 2;
+    else if ((m = take(/\s!(low|l)?(?=\s)/i))) pri = 1;
+
+    while ((m = take(/\s#([\w-]+)/))) tags.push(m[1].toLowerCase());
+
+    let who = null, est = null, repeat = null;
+    if ((m = take(/\s@([\p{L}][\p{L}\w.-]*)/u))) who = m[1].replace(/^\w/, c => c.toUpperCase());
+    if ((m = take(/\s~(\d+)\s*(m|min|h|hr)?\b/i))) est = +m[1] * ((m[2] || 'm')[0].toLowerCase() === 'h' ? 60 : 1);
+    if ((m = take(/\s(?:every|each)\s+(day|weekday|week|month)\b|\s(daily|weekly|monthly)\b/i))) {
+      const k = (m[1] || m[2]).toLowerCase();
+      repeat = { day: 'daily', weekday: 'weekdays', week: 'weekly', month: 'monthly' }[k] || k;
+    }
+
+    if ((m = take(/\sin\s+(\d+)\s*(m|min|mins|minutes?|h|hr|hrs|hours?|d|days?)\b/i))) {
+      const n = +m[1], u = m[2][0].toLowerCase();
+      date = new Date(Date.now() + n * (u === 'm' ? 60e3 : u === 'h' ? 3600e3 : DAY));
+      hasTime = u !== 'd';
+    }
+
+    if (!date) {
+      if ((m = take(/\s(today|tonight)\b/i))) { date = startOfDay(); if (m[1].toLowerCase() === 'tonight') { date.setHours(20); hasTime = true; } }
+      else if ((m = take(/\s(tomorrow|tmrw|tmr)\b/i))) date = startOfDay(new Date(Date.now() + DAY));
+      else if ((m = take(/\s(?:on\s+|next\s+)?(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)(?:day|nesday|urday|sday)?\b/i))) {
+        const target = WEEKDAYS.indexOf(m[1].slice(0, 3).toLowerCase());
+        const d = startOfDay(); let add = (target - d.getDay() + 7) % 7; if (add === 0) add = 7;
+        date = new Date(d.getTime() + add * DAY);
+      }
+    }
+
+    let end = null;
+    const rng = text.match(/\s(?:from\s+|at\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\s*(?:-|\u2013|to|till|until)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?(?=\s)/i);
+    if (rng && (rng[2] || rng[3] || rng[5] || rng[6])) {
+      m = rng; text = text.replace(m[0], ' ');
+      {
+        const to24 = (h, ap) => ap === 'pm' && h < 12 ? h + 12 : ap === 'am' && h === 12 ? 0 : h;
+        const ap2 = (m[6] || '').toLowerCase(), ap1 = (m[3] || '').toLowerCase() || ap2;
+        let h2 = to24(+m[4], ap2), h1 = to24(+m[1], ap1);
+        if (!ap2 && !ap1 && h2 < 8) { h1 += h1 < 8 ? 12 : 0; h2 += 12; }
+        if (h1 > h2 && !m[3]) h1 -= 12;
+        date ??= startOfDay();
+        date = new Date(date); date.setHours(h1, +(m[2] || 0), 0, 0);
+        const e = new Date(date); e.setHours(h2, +(m[5] || 0), 0, 0);
+        if (date < new Date() && !/today/i.test(raw) && startOfDay(date).getTime() === startOfDay().getTime() && e < new Date()) { date = new Date(date.getTime() + DAY); e.setTime(e.getTime() + DAY); }
+        end = e.getTime(); hasTime = true;
+      }
+    }
+    if (!end && ((m = take(/\s(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i)) || (m = take(/\s(?:at\s+)?([01]?\d|2[0-3]):([0-5]\d)\b/)))) {
+      let h = +m[1]; const min = +(m[2] || 0); const ap = (m[3] || '').toLowerCase();
+      if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0;
+      date ??= startOfDay();
+      date = new Date(date); date.setHours(h, min, 0, 0);
+      if (date < new Date() && !/today/i.test(raw)) date = new Date(date.getTime() + DAY);
+      hasTime = true;
+    }
+    if (repeat && !date) { date = startOfDay(); date.setHours(9, 0, 0, 0); if (date < new Date()) date = new Date(date.getTime() + DAY); hasTime = true; }
+    if (date && !hasTime) date.setHours(9, 0, 0, 0);
+
+    return { text: text.replace(/\s+/g, ' ').trim(), due: date ? date.getTime() : null, end, pri, tags, who, est, repeat };
+  }
+
+  // ---------------------------------------------------------------- markdown (small, safe: escapes first)
+  function md(src) {
+    const inline = s => esc(s)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>')
+      .replace(/\[([^\]]+)\]\((https?:[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    const out = []; let list = false;
+    src.split('\n').forEach((line, i) => {
+      const li = line.match(/^\s*[-*]\s+(\[([ x])\]\s+)?(.*)$/i);
+      if (li) {
+        if (!list) { out.push('<ul>'); list = true; }
+        if (li[1]) {
+          const ok = li[2].toLowerCase() === 'x';
+          out.push(`<li class="todo ${ok ? 'ok' : ''}"><label><input type="checkbox" data-line="${i}" ${ok ? 'checked' : ''}>${inline(li[3])}</label></li>`);
+        } else out.push(`<li>${inline(li[3])}</li>`);
+        return;
+      }
+      if (list) { out.push('</ul>'); list = false; }
+      let h;
+      if ((h = line.match(/^(#{1,3})\s+(.+)$/))) out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`);
+      else if (/^---+$/.test(line.trim())) out.push('<hr>');
+      else if (line.startsWith('> ')) out.push(`<blockquote>${inline(line.slice(2))}</blockquote>`);
+      else if (line.trim()) out.push(`<p>${inline(line)}</p>`);
+    });
+    if (list) out.push('</ul>');
+    return out.join('');
+  }
+
+  function toast(title, body, actions = [], ms = 4500) {
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.innerHTML = `<div class="tt">${esc(title)}</div><div>${esc(body)}</div>` + (actions.length ? `<div class="acts">${actions.map((a, i) => `<button data-i="${i}">${esc(a.label)}</button>`).join('')}</div>` : '');
+    const kill = () => t.remove();
+    $$('button', t).forEach(b => b.onclick = () => { actions[b.dataset.i].fn(); kill(); });
+    $('#toasts').appendChild(t);
+    if (ms) setTimeout(kill, ms);
+    return t;
+  }
+
+  const QUOTES = [
+    ['The palest ink is better than the best memory.', 'Chinese proverb'],
+    ['Write it down. Future you is unreliable.', 'Present you'],
+    ['A reminder is just a note with a deadline and an attitude.', 'Marginalia'],
+    ['Done is better than perfect. Perfect is better than "I meant to".', 'Every PM, eventually'],
+    ['If it’s not written down, it was a vibe, not a plan.', 'Anonymous engineer'],
+    ['You can do anything, but not everything.', 'David Allen']
+  ];
+  const DONE_QUIPS = ['Crushed it.', 'One fewer thing.', 'Look at you go.', 'Satisfying, isn’t it?', 'Struck through with prejudice.', 'Off the list, out of the mind.'];
+  const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Burning the midnight oil.' : h < 12 ? 'Good morning.' : h < 17 ? 'Good afternoon.' : h < 22 ? 'Good evening.' : 'Late one, huh.'; };
+
+  const CYCLES = {
+    weekly:    { label: 'Weekly',    per: 'wk',  months: 12 / 52 },
+    monthly:   { label: 'Monthly',   per: 'mo',  months: 1 },
+    quarterly: { label: 'Quarterly', per: 'qtr', months: 3 },
+    yearly:    { label: 'Yearly',    per: 'yr',  months: 12 }
+  };
+  const LOCALES = { INR: 'en-IN', USD: 'en-US', EUR: 'en-IE', GBP: 'en-GB' };
+  const money = (n, dp = db.settings.currency === 'INR' ? 0 : 2) => {
+    const c = db.settings.currency;
+    try { return new Intl.NumberFormat(LOCALES[c] || undefined, { style: 'currency', currency: c, minimumFractionDigits: dp, maximumFractionDigits: dp }).format(n); }
+    catch { return n.toFixed(dp); }
+  };
+  const isoDay = ts => new Date(ts - new Date(ts).getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  const fromIso = v => startOfDay(new Date(v + 'T00:00')).getTime();
+  const shortDate = ts => new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  const shiftCycle = (ts, cycle, dir = 1) => {
+    const d = new Date(ts);
+    if (cycle === 'weekly') d.setDate(d.getDate() + 7 * dir);
+    else if (cycle === 'quarterly') d.setMonth(d.getMonth() + 3 * dir);
+    else if (cycle === 'yearly') d.setFullYear(d.getFullYear() + dir);
+    else d.setMonth(d.getMonth() + dir);
+    return d.getTime();
+  };
+  const perMonth = s => s.amount / CYCLES[s.cycle].months;
+  const daysTo = ts => Math.round((startOfDay(ts) - startOfDay()) / DAY);
+  const activeSubs = () => db.subs.filter(s => !s.paused);
+  const liveSubs = activeSubs;
+
+  const ASSET_T = { bank: 'Bank account', cash: 'Cash', savings: 'Savings / FD', lent: 'Lent to someone' };
+  const LIAB_T = { card: 'Credit card', loan: 'Loan', borrowed: 'Borrowed from someone' };
+  const ACC_T = { ...ASSET_T, ...LIAB_T };
+  const isLiab = a => a.type in LIAB_T;
+  const accById = id => db.accounts.find(a => a.id === id);
+  const accName = id => accById(id)?.name || 'outside';
+  const cur = () => db.settings.currency === 'INR' ? '₹' : db.settings.currency;
+  const r2 = n => Math.round(n * 100) / 100;
+  const monthDay = (y, m, day) => new Date(y, m, Math.min(day, new Date(y, m + 1, 0).getDate())).getTime();
+  const monthName = ts => new Date(ts).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+  const firstDue = day => { const t = new Date(); let d = monthDay(t.getFullYear(), t.getMonth(), day); if (d <= startOfDay().getTime()) d = monthDay(t.getFullYear(), t.getMonth() + 1, day); return d; };
+
+  // dir +1 = money flows into the account. For debts that means owing less.
+  function bump(id, dir, amt) { const a = accById(id); if (a) a.balance = r2(a.balance + (isLiab(a) ? -dir : dir) * amt); }
+  function applyTxn(t, s = 1) {
+    if (t.type === 'xfer') { bump(t.from, -s, t.amount); bump(t.to, s, t.amount); }
+    else bump(t.accountId, (t.type === 'in' ? 1 : -1) * s, t.amount);
+  }
+  function addTxn(t) { t.id ??= uid(); t.created ??= Date.now(); t.at ??= Date.now(); db.txns.push(t); applyTxn(t); return t; }
+  function removeTxn(t) { applyTxn(t, -1); db.txns = db.txns.filter(x => x !== t); }
+  window.mgAddTxn = addTxn;
+  window.mgRemoveTxn = id => { const t = db.txns.find(x => x.id === id); if (t) removeTxn(t); };
+  window.mgAccOpts = (sel, none) => accOpts(sel ?? (db.settings.lastAcc || db.accounts.find(a => !isLiab(a))?.id || ''), () => true, none);
+
+  function accOpts(sel = '', filter = () => true, none = 'No account') {
+    const xs = db.accounts.filter(filter);
+    const g = (label, list) => list.length ? `<optgroup label="${label}">${list.map(a => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</optgroup>` : '';
+    return `<option value="">${none}</option>${g('You have', xs.filter(a => !isLiab(a)))}${g('You owe', xs.filter(isLiab))}`;
+  }
+
+  $('#exportBtn').onclick = () => {
+    const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `marginalia-${new Date().toISOString().slice(0, 10)}.json` });
+    a.click(); URL.revokeObjectURL(a.href);
+    toast('Exported', 'Your brain, in JSON form.');
+  };
+  $('#importInput').onchange = async e => {
+    const file = e.target.files[0]; if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (!Array.isArray(data.notes) || !Array.isArray(data.tasks)) throw new Error('Missing notes or tasks arrays.');
+      const prev = db; db = normalize(data); save(); render();
+      toast('Imported', `${plural(data.notes.length, 'note')}, ${plural(data.tasks.length, 'task')}.`, [{ label: 'Undo', fn: () => { db = prev; save(); render(); } }], 8000);
+    } catch (err) {
+      console.error('Marginalia: import failed', err);
+      toast('Import failed', 'That file doesn’t look like a Marginalia export.');
+    }
+    e.target.value = '';
+  };
+
+const addDays=(s,n)=>new Date(Date.parse(s)+86400000*n).toISOString().slice(0,10);
+const finance={accounts:'Net worth',money:'This month',subs:'Subscriptions',assets:'Kept',coupons:'Coupons',vouchers:'Vouchers',plate:'Plate'};
+const link=(url,label)=>'<a class="action btn outline" href="#/'+esc(url)+'">'+esc(label)+'</a>';
+const button=(action,label)=>'<button class="lbl" type="button" data-act="'+esc(action)+'">'+esc(label)+'</button>';
+const row=(name,rest='')=>'<div class="row"><span>'+esc(name)+'</span>'+rest+'</div>';
+const field=(k,label,type='text',value='')=>'<label>'+esc(label)+(Array.isArray(type)?'<select name="'+k+'">'+type.map(t=>'<option '+(value===t?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select>':'<input name="'+k+'" type="'+type+'" '+(type==='number'?'min="0" step="0.01" ':'')+(k==='name'||k==='amount'?'required ':'')+'value="'+esc(value)+'">')+'</label>';
+const form=(collection,fields,submit='Add')=>'<form data-add="'+collection+'">'+fields+'<button class="btn primary">'+submit+'</button></form>';
+const title=(eyebrow,name,lede='')=>'<header class="page"><div class="eyebrow">'+esc(eyebrow)+'</div><h1>'+esc(name)+'.</h1><p class="lede">'+esc(lede)+'</p></header>';
+const list=(arr,fn)=>arr.map(fn).join('')||'<div class="empty"><div class="big">Nothing here.</div></div>';
+// STUB 03. Temporary screen adapters for the photographed architecture.
+const main = $('#main');
+let previewMode = false;
+const page=main,today=()=>isoDay(Date.now());
+const isOver=t=>!t.done&&t.due&&t.due<Date.now();
+function rollSubs(){
+ for(const s of activeSubs()){
+  if(!s.next&&s.due){s.next=fromIso(s.due);s.cycle=s.cycle.toLowerCase();if(s.cycle==='trial'){s.cycle='monthly';s.trialEnd=s.next}}
+  while(s.next>0 && s.next<startOfDay())s.next=shiftCycle(s.next,s.cycle);
+ }
+}
+function day(d){return typeof d==='number'?isoDay(d):d||''}
+function task(t){
+ const due=typeof t.due==='string'?new Date(t.due+'T'+(t.time||'09:00')).getTime():t.due;
+ return {...t,text:t.text??t.name,due,pri:t.pri??(t.priority==='Medium'?2:1)};
+}
+function chips(t){
+ return (t.due?`<span class="pill p-${t.done?'done':isOver(t)?'over':daysTo(t.due)===0?'today':'due'}">${esc(fmtWhen(t.due))}</span>`:'')+
+ (t.pri>1?`<span class="pill p-pri${Number(t.pri)}">${t.pri===3?'High':'Medium'}</span>`:'')+
+ esc([...(t.tags||[]).map(v=>'#'+v),t.who&&'@'+t.who,t.est&&t.est+' min',t.repeat].filter(Boolean).join(' · '));
+}
+function taskRow(item){
+ const t=task(item);
+ return `<div class="task ${t.done?'done':''} pri${Number(t.pri)}"><input class="check" aria-label="${esc(t.text)}" type="checkbox" data-act="done:${esc(t.id)}" ${t.done?'checked':''}><div><div class="t-text">${esc(t.text)}</div><div class="t-meta">${chips(t)}${t.due?button('mute:'+t.id,t.remind?'Reminding':'Muted'):''}</div></div></div>`;
+}
+const quick='<form data-add="quick"><div class="quick"><input id="quickInput" type="text" name="name" required aria-label="Quick capture" placeholder="Try “Buy tea tomorrow 17:30”"></div><button class="btn primary">Capture</button></form><div class="parse"></div>';
+function daybook(){
+ const open=db.tasks.map(task).filter(t=>!t.done);
+ const [quote,by]=QUOTES[Math.floor(Date.now()/DAY)%QUOTES.length];
+ return title(new Date().toLocaleDateString('en-IN',{dateStyle:'full'}),greeting().slice(0,-1),'Notes, tasks & gentle nagging')+quick+
+ '<div class="grid g2"><section><div class="group-h">Today</div>'+list(open.filter(t=>day(t.due)===today()),taskRow)+'</section><section><div class="group-h over">Overdue</div>'+list(open.filter(t=>t.due&&day(t.due)<today()),taskRow)+'</section></div><div class="group-h">Nudges</div>'+list([...activeSubs(),...db.accounts].filter(x=>(x.next||x.due)&&day(x.next||x.due)<=addDays(today(),7)),x=>row(x.name,esc(day(x.next||x.due))))+'<p class="quote">“'+esc(quote)+'” · '+esc(by)+'</p>';
+}
+function newNote(){
+ const [,view,book]=location.hash.split('/');
+ const notebookId=view==='notebooks'&&db.notebooks.some(b=>b.id===book)?book:INBOX;
+ const id=uid();
+ db.notes.unshift({id,notebookId,title:'Untitled',body:'',tags:[],created:Date.now(),updated:Date.now()});
+ save();previewMode=false;
+ location.hash='#/'+(view==='notebooks'?'notebooks/'+notebookId:'notes')+'/'+id;
+ setTimeout(()=>$('#noteTitle')?.select(),30);
+}
+function mount(fn){
+ main.innerHTML='<div class="fade">'+fn()+'</div>';
+ const txn=$('form[data-add=transactions]');if(txn)txn.id='txnForm';
+ if($('#body')){
+  preview();$('#body').hidden=previewMode;$('#preview').hidden=!previewMode;
+  $('[data-act=preview]').textContent=previewMode?'Write':'Preview';
+ }
+}
+const viewToday=()=>mount(daybook),viewNotebooks=()=>mount(notes),viewNotes=()=>mount(notes);
+const viewCalendar=()=>mount(calendar),viewTravel=()=>travelScreen(),viewWatch=watchScreen,viewWatched=watchScreen;
+const viewAccounts=()=>mount(financeView),viewMoney=viewAccounts,viewAssets=viewAccounts,viewSubs=viewAccounts,viewCoupons=viewAccounts,viewPlate=viewAccounts;
+function viewTasks(filter,value){mount(()=>tasks(filter,value))}
+function makeTask(parsed){
+ return {...parsed,id:uid(),created:Date.now(),remind:!!parsed.due,done:false,notified:false,blockedBy:[],subs:[]};
+}
+function ledgerRows(){
+ return (db.txns||[]).map(t=>({...t,due:day(t.at||t.due),name:t.note??t.name,category:t.cat??t.category,kind:({in:'Income',out:'Expense',xfer:'Transfer'})[t.type]||t.kind}));
+}
+function envelopes(month){
+ const b=db.budgets||{};
+ return [...Object.entries(b).filter(([,v])=>typeof v==='number').map(([name,amount])=>({name,amount})),...(b.envelopes||[]).filter(x=>x.month===month)];
+}
+function financeItems(route){
+ const items=db[route]||[];
+ if(route==='accounts')return items.map(a=>({...a,kind:a.type?ACC_T[a.type]:a.kind,amount:a.balance??a.amount,due:day(a.due)}));
+ if(route==='assets')return items.map(a=>({...a,amount:a.cost??a.amount}));
+ if(route==='subs')return activeSubs().map(s=>({...s,due:day(s.next||s.due)}));
+ return items;
+}
+function bindRoute(){
+ return location.hash.slice(2).split('/');
+}
+function addEntry(k,x,id){
+ const [route,arg,sub]=bindRoute();
+ if('amount' in x)x.amount=Number(x.amount);
+ switch(k){
+ case 'tasks':
+ case 'quick':{
+  const parsed=parseQuick(x.name);
+  if(!parsed.text)return toast('Enter a task.');
+  if(k==='tasks'){
+   if(x.due)parsed.due=new Date(x.due+'T'+(x.time||'09:00')).getTime();
+   if(x.repeat!=='Never')parsed.repeat=x.repeat.toLowerCase();
+  }
+  db.tasks.push(makeTask(parsed));break;
+ }
+ case 'notes':{
+  const notebookId=route==='notebooks'?arg:INBOX;
+  db.notes.push({id:x.id,title:x.name,notebookId,body:'',tags:[],pinned:false,created:Date.now(),updated:Date.now()});
+  location.hash='#/'+(route==='notes'?'notes':'notebooks/'+arg)+'/'+x.id;
+  previewMode=false;break;
+ }
+ case 'notebooks':db.notebooks.push({...x,created:Date.now(),spine:db.notebooks.length%SPINES,blurb:''});break;
+ case 'watch':
+  if(x.cover&&!coverURL(x))return toast('Use an HTTP or HTTPS cover URL.');
+  {
+   const {hit,...fields}=x;
+   const item={...fields,title:x.name,kind:route==='watched'?'movie':arg||'movie',episode:+x.episodes,added:Date.now(),season:1,ownCover:!!x.cover,...hit};
+   if(x.cover)item.poster=x.cover;
+   if(route==='watched')db.watched.push({...item,watchedAt:Date.now(),count:1});
+   else {db.watchlist.push(item);if(item.kind!==arg)location.hash='#/watch/'+(item.kind==='animovie'?'anime':item.kind)}
+  }break;
+ case 'trips':db.trips.push({...x,place:x.name});break;
+ case 'grocery':db.grocery.items.push(x);break;
+ case 'subs':{
+  if(!x.due)return toast('Choose a renewal date.');
+  const next=fromIso(x.due),trial=x.cycle==='Trial';
+  db.subs.push({id:x.id,name:x.name,amount:x.amount,cycle:trial?'monthly':x.cycle.toLowerCase(),next,trialEnd:trial?next:null,start:Date.now(),created:Date.now(),paused:false,warned:0,spine:db.subs.length%SPINES});break;
+ }
+ case 'accounts':db.accounts.push({...x,type:x.kind.toLowerCase(),balance:x.amount,history:[],spine:db.accounts.length%SPINES});break;
+ case 'assets':db.assets.push({...x,cost:x.amount,uses:[],created:Date.now(),spine:db.assets.length%SPINES});break;
+ case 'budgets':db.budgets??={};if(x.name==='envelopes'||x.name==='__proto__')return toast('Choose another category.');db.budgets[x.name]=x.amount;break;
+ case 'transactions':{
+  if(!x.due)return toast('Choose a date.');
+  db.txns??=[];
+  const t=addTxn({id:x.id,note:x.name,amount:x.amount,at:fromIso(x.due),cat:x.category,type:x.kind==='Expense'?'out':'in',accountId:x.accountId});
+  if(x.cinema&&t.type==='out'&&x.category.trim().toLowerCase()==='entertainment'){
+   t.cinemaId=x.cinema;t.visitId=uid();window.cinemaSyncVisit(db,t);
+  }break;
+ }
+ case 'visits':
+  (db.visits??=[]).push({...x,parent:arg});db.txns??=[];
+  addTxn({note:x.name,type:'out',cat:'Entertainment',amount:x.amount,cinemaId:arg,visitId:x.id});
+  db.watchlist.push({id:uid(),kind:'movie',title:x.name,booking:x.due});break;
+ case 'redeem':{
+  const v=db.vouchers.find(v=>v.id===id);
+  if(x.amount>+v.amount||x.amount<=0)return toast('Check the voucher balance.');
+  v.amount=r2(v.amount-x.amount);
+  (v.used??=[]).push({at:Date.now(),saved:x.amount,on:x.on||today(),where:x.name});break;
+ }
+ case 'apps':
+  x.tab=arg||'bus';
+  if(Array.isArray(db.apps))db.apps.push(x);
+  else {db.apps??={bus:[],hotel:[]};const groups=db.apps[x.tab==='hotel'?'hotel':'bus']??=[];let g=groups.find(g=>g.g==='Saved');if(!g)groups.push(g={g:'Saved',apps:[]});g.apps.push(x)}break;
+ case 'plans':(db.plans??=[]).push({...x,parent:arg,tab:tripTab(sub)});break;
+ default:(db[k]??=[]).push(x);
+ }
+ save();render();toast('Added.');
+}
+
+function tasks(filter,sub){
+ // STUB 03 tasks. Field names and filter rules pending the screen document.
+ const matches=(t,k)=>({
+  all:true,today:day(t.due)===today(),upcoming:day(t.due)>today(),someday:!t.due,
+  reminders:t.remind||!!t.time,blocked:!!t.blocked,done:t.done,
+  tag:(Array.isArray(t.tags)?t.tags:String(t.tags||'').split(/,\s*/)).includes(sub),
+  who:t.who===sub
+ })[k];
+ const tabs=['all','today','upcoming','someday','reminders','blocked','done'];
+ return title('Tasks & reminders','Tasks')+'<div class="tabs">'+tabs.map(k=>link('tasks/'+k,k)).join('')+'</div>'+
+ quick+form('tasks',field('name','Task')+field('due','Due','date')+field('time','Time','time')+field('repeat','Repeat',['Never','Daily','Weekly','Monthly']))+
+ list(db.tasks.map(task).filter(t=>matches(t,filter)),taskRow)
+}
+function calendar(){
+ const start=addDays(today(),-((new Date(today()).getUTCDay()+6)%7));
+ const entries=[...db.tasks.filter(t=>!t.done),...(db.meetings||[]),...db.subs,...db.accounts,...db.trips].map(x=>({...x,name:x.text||x.name||x.place,due:day(x.next||x.due||x.start)}));
+ return title('Calendar · week '+Math.ceil((Date.parse(today())-Date.parse(today().slice(0,4)+'-01-01')+86400000)/604800000),'Calendar',entries.some(x=>x.due>=start&&x.due<=addDays(start,6))?'':'Suspiciously peaceful..')+
+ Array.from({length:7},(_,i)=>{const d=addDays(start,i);return row(d,entries.filter(x=>x.due===d).map(x=>esc(x.name)).join(' · '))}).join('')
+}
+function notes(){
+ const [route,arg,sub]=bindRoute();
+ const records=db.notes.map(n=>({...n,name:n.title??n.name,nb:n.nb??n.notebookId,pin:n.pinned??n.pin}));
+ if(route==='notebooks'&&!arg)return title('Notebooks','The shelf')+form('notebooks',field('name','Notebook').replace('<input','<input id="newNbInput"'),'New notebook')+'<div class="shelf-grid">'+db.notebooks.map((n,i)=>'<a class="cover spine-'+(Number(n.spine)%8)+'" href="#/notebooks/'+esc(n.id)+'"><span class="vol">Vol. '+String(i+1).padStart(2,'0')+'</span><span class="cn">'+esc(n.name)+'</span><span class="cb">'+esc(n.blurb)+'</span><span class="cm">'+records.filter(x=>x.nb===n.id).length+' notes</span></a>').join('')+'</div>';
+ const nb=route==='notebooks'?db.notebooks.find(n=>n.id===arg):null;
+ const current=records.find(n=>n.id===(nb?sub:arg));
+ const prefix=nb?'notebooks/'+nb.id:'notes';
+ const links=list(records.filter(n=>!nb||n.nb===nb.id).sort((a,b)=>+b.pin-+a.pin),n=>'<a href="#/'+prefix+'/'+esc(n.id)+'" class="note-item '+(n.pin?'pinned ':'')+(n===current?'on':'')+'"><div class="nt">'+esc(n.name)+'</div><div class="ns">'+esc(n.body)+'</div></a>');
+ return title('Notes',nb?.name||'All notes',nb?.blurb)+form('notes',field('name','Title'),'New note')+'<div class="notes-layout"><div class="note-list">'+links+'</div>'+(current?'<div class="editor"><div class="bar-actions">'+button('pin:'+current.id,current.pin?'Unpin':'Pin')+button('convert:'+current.id,'To tasks')+button('preview','Preview')+'</div><input type="text" aria-label="Note title" id="noteTitle" value="'+esc(current.name)+'"><input type="text" class="tags" aria-label="Tags" placeholder="Tags" id="tags" value="'+esc(current.tags)+'"><textarea class="body" aria-label="Write" id="body">'+esc(current.body)+'</textarea><div class="preview" id="preview" hidden></div><div class="foot"><span id="count"></span><span class="status">'+esc(fmtAgo(current.updated))+'</span></div></div>':'')+'</div>'
+}
+function coverURL(x){
+ const raw=x.cover||x.poster||x.artworkUrl100?.replace('100x100','300x450')||x.image?.medium||
+  x.images?.jpg?.image_url||x.posterImage?.medium||x.original?.source||x.thumbnail?.source||
+  (x.commonsFile&&'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(x.commonsFile)+'?width=500');
+ try{const u=new URL(raw);return ['https:','http:'].includes(u.protocol)?u.href:''}catch{return ''}
+}
+function poster(x){
+ const url=coverURL(x),name=String(x.title||x.name||'—');
+ const hue=Array.from(name).reduce((a,c)=>(a*31+c.codePointAt(0))%360,0);
+ return '<div aria-hidden="true" class="gs-cover noart" style="--h:'+hue+'">'+esc(name)+(url?'<img loading="lazy" referrerpolicy="no-referrer" alt="" src="'+esc(url)+'">':'')+'</div>';
+}
+document.addEventListener('error',e=>{if(e.target.matches?.('.gs-cover img'))e.target.remove()},true);
+function ring(value,total){
+ const pct=Math.min(100,Math.max(0,100*value/total||0));
+ return `<svg class="ring${pct===100?' paid':''}" width="36" viewBox="0 0 36 36" role="img" aria-label="${Math.round(pct)}%" fill="none" stroke="currentColor" stroke-width="3"><circle cx="18" cy="18" r="15" opacity=".15" pathLength="100"/><circle cx="18" cy="18" r="15" pathLength="100" stroke-dasharray="${pct} 100" transform="rotate(-90 18 18)"/></svg>`;
+}
+function dish(){
+ const id='dish-'+uid();
+ return `<div aria-hidden="true" class="gs-place"><svg class="cutl fork" viewBox="0 0 24 150"><path d="M4 12V43Q12 60 20 43V12M12 12V138"/></svg><svg class="dish" viewBox="0 0 100 100"><defs><radialGradient id="${id}"><stop stop-color="var(--surface)"/><stop offset=".75" stop-color="var(--faint)"/><stop offset=".9" stop-color="var(--surface)"/></radialGradient></defs><circle cx="50" cy="50" r="48" fill="url(#${id})" stroke="var(--line)"/></svg><svg class="cutl spoon" viewBox="0 0 24 150"><ellipse cx="12" cy="33" rx="10" ry="22"/><path d="M12 55V138"/></svg></div>`;
+}
+function boarding(x){
+ return Number.isFinite(x.readiness)?'<span class="bp-ring">'+ring(x.readiness,100)+'</span>':'';
+}
+function thread(trips){
+ if(trips.length<2)return '';
+ const w=300,H=36;
+ return `<svg width="100%" height="36" aria-hidden="true" viewBox="0 0 ${w} ${H}"><path class="th-p" stroke="#b45143" fill="none" d="M6 18 C100 -25 200 61 294 18"/>${trips.map((_,i)=>{const t=i/(trips.length-1);return `<circle cx="${6+282*t+18*t*t-12*t*t*t}" cy="${18+129*t*(1-t)*(2*t-1)}" r="3" fill="#b45143"/>`}).join('')}</svg>`;
+}
+
+// ---- lookup: iTunes (films), TVMaze (series), Jikan / MyAnimeList (anime). All keyless + CORS-friendly.
+const lookCache = new Map();
+const getJson = async url => { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r.json(); };
+async function lookTitles(q) {
+  const key = q.toLowerCase().trim();
+  if (lookCache.has(key)) return lookCache.get(key);
+  const enc = encodeURIComponent(q.trim());
+  const strip = s => (s || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  const [mv, tv, an] = await Promise.allSettled([
+    getJson(`https://itunes.apple.com/search?media=movie&entity=movie&limit=4&term=${enc}`).then(j => j.results.map(r => ({
+      src: 'itunes', ext: r.trackId, kind: 'movie', title: r.trackName, year: r.releaseDate ? +r.releaseDate.slice(0, 4) : null,
+      poster: (r.artworkUrl100 || '').replace('100x100', '300x450'), genres: [r.primaryGenreName].filter(Boolean),
+      blurb: strip(r.shortDescription || r.longDescription), runtime: r.trackTimeMillis ? Math.round(r.trackTimeMillis / 60000) : null }))),
+    getJson(`https://api.tvmaze.com/search/shows?q=${enc}`).then(j => j.slice(0, 4).map(({ show: s }) => ({
+      src: 'tvmaze', ext: s.id, kind: 'tv', title: s.name, year: s.premiered ? +s.premiered.slice(0, 4) : null,
+      poster: s.image?.medium || '', genres: s.genres || [], score: s.rating?.average || null, blurb: strip(s.summary), status: s.status }))),
+    getJson(`https://api.jikan.moe/v4/anime?limit=6&sfw=true&q=${enc}`).then(j => j.data.filter(a => a.type !== 'Music').slice(0, 5).map(a => ({
+      src: 'jikan', ext: a.mal_id, kind: a.type === 'Movie' ? 'animovie' : 'anime', title: a.title_english || a.title, alt: a.title_japanese || '',
+      year: a.year || a.aired?.prop?.from?.year || null, poster: a.images?.jpg?.image_url || '', genres: (a.genres || []).map(g => g.name),
+      score: a.score, epCount: a.episodes, blurb: strip(a.synopsis), status: a.status })))
+      .catch(() => getJson(`https://kitsu.io/api/edge/anime?page[limit]=5&filter[text]=${enc}`).then(j => j.data.map(({ id, attributes: a }) => ({
+        src: 'kitsu', ext: id, kind: a.subtype === 'movie' ? 'animovie' : 'anime', title: a.titles?.en || a.canonicalTitle, alt: a.titles?.ja_jp || '',
+        year: a.startDate ? +a.startDate.slice(0, 4) : null, poster: a.posterImage?.medium || a.posterImage?.small || '', genres: [],
+        score: a.averageRating ? Math.round(+a.averageRating) / 10 : null, epCount: a.episodeCount, blurb: strip(a.synopsis), status: a.status }))))
+  ]);
+  const out = [mv, tv, an].flatMap(r => r.status === 'fulfilled' ? r.value : []);
+  if (out.length) lookCache.set(key, out);
+  return out;
+}
+
+// Last resort for titles the catalogues don't carry (regional cinema, older TV): Wikipedia, then Wikidata.
+async function wikiLook(w) {
+  const norm = t => String(t || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, '');
+  const want = norm(w.title);
+  const film = w.kind === 'movie' || w.kind === 'animovie';
+  const kindRx = film ? /film|movie|cinema/i : /series|television|tv|show|anime|drama|serial|sitcom/i;
+  const hints = film ? ['film', 'movie', ''] : ['TV series', 'web series', 'television', ''];
+  const api = q => `https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=8&gsrsearch=${encodeURIComponent(q)}&prop=pageimages|description|extracts&piprop=original|thumbnail&pithumbsize=500&exintro=1&explaintext=1&exsentences=3&redirects=1`;
+  const score = p => {
+    const t = norm(p.title), d = `${p.description || ''} ${p.title}`;
+    let s = 0;
+    if (t === want) s += 6; else if (t.startsWith(want) || want.startsWith(t)) s += 3; else return -1;
+    if (kindRx.test(d)) s += 4;
+    if (w.year && d.includes(String(w.year))) s += 2;
+    if (p.original || p.thumbnail) s += 1;
+    return s;
+  };
+  let best = null;
+  for (const h of hints) {
+    const j = await getJson(api(`${w.title} ${w.year || ''} ${h}`.replace(/\s+/g, ' ').trim())).catch(() => null);
+    const pages = Object.values(j?.query?.pages || {});
+    for (const p of pages) { const s = score(p); if (s > 0 && (!best || s > best.s)) best = { p, s }; }
+    if (best && best.s >= 10 && (best.p.original || best.p.thumbnail)) break;
+  }
+  const p = best?.p;
+  let poster = p?.original?.source || p?.thumbnail?.source || '';
+  if (!poster) poster = await wikidataImage(w.title, kindRx).catch(() => '');
+  if (!poster) return null;
+  const d = p?.description || '';
+  const yr = d.match(/\b(19|20)\d{2}\b/);
+  return {
+    poster, blurb: p?.extract || '', year: yr ? +yr[0] : null,
+    genres: d ? [d.replace(/\b(19|20)\d{2}\b/, '').trim().replace(/^./, c => c.toUpperCase())].filter(Boolean) : [],
+    wiki: p ? `https://en.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, '_'))}` : ''
+  };
+}
+
+// Wikidata often has a poster (P3383) or image (P18) even when the Wikipedia article doesn't show one.
+async function wikidataImage(title, kindRx) {
+  const s = await getJson(`https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&origin=*&language=en&limit=8&search=${encodeURIComponent(title)}`);
+  const ent = (s.search || []).find(e => kindRx.test(e.description || ''));
+  if (!ent) return '';
+  const c = await getJson(`https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&origin=*&entity=${ent.id}`);
+  const file = ['P3383', 'P18', 'P154'].map(k => c.claims?.[k]?.[0]?.mainsnak?.datavalue?.value).find(Boolean);
+  return file ? `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=500` : '';
+}
+
+// Fill in poster + metadata for titles added by hand (or before lookup existed).
+const enriching = new Set();
+async function enrichTitle(w) {
+  if (w.poster || (typeof w.noArt === 'number' && Date.now() - w.noArt < DAY) || enriching.has(w.id)) return false;
+  enriching.add(w.id);
+  try {
+    const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const found = await lookTitles(w.title).catch(() => []);
+    const same = found.filter(r => r.kind === w.kind);
+    const pool = same.length ? same : found;
+    // Only accept a real title match: a random poster is worse than none.
+    let hit = pool.find(r => r.poster && norm(r.title) === norm(w.title) && (!w.year || !r.year || r.year === w.year))
+      || pool.find(r => r.poster && norm(r.title) === norm(w.title));
+    if (!hit) hit = await wikiLook(w).catch(() => null);
+    if (!hit || !hit.poster) { w.noArt = Date.now(); save(); return false; }
+    w.poster = hit.poster;
+    ['year', 'genres', 'score', 'blurb', 'status', 'alt', 'runtime', 'epCount', 'wiki'].forEach(k => {
+      const cur = w[k];
+      if ((cur == null || cur === '' || (Array.isArray(cur) && !cur.length)) && hit[k] != null) w[k] = hit[k];
+    });
+    if (!w.ext && hit.ext && hit.kind === w.kind) { w.src = hit.src; w.ext = hit.ext; }
+    save(); return true;
+  } catch { return false; }
+  finally { enriching.delete(w.id); }
+}
+function enrichAll(items, redraw) {
+  if ((db.settings.wikiArt || 0) < 2) { [...db.watchlist, ...db.watched].forEach(w => { delete w.noArt; }); db.settings.wikiArt = 2; save(); }
+  const todo = items.filter(w => !w.poster && !enriching.has(w.id) && !(typeof w.noArt === 'number' && Date.now() - w.noArt < DAY)).slice(0, 6);
+  const flag = (w, on) => { const c = document.querySelector(`[data-id="${w.id}"]`); if (c) c.classList.toggle('fetching', on); };
+  todo.forEach(w => flag(w, true));
+  if (todo.length) Promise.all(todo.map(w => enrichTitle(w).finally(() => flag(w, false))))
+    .then(r => { if (r.some(Boolean)) redraw(); });
+}
+
+async function loadEps(w) {
+  if (w.eps || !w.ext || w.epsLoading) return;
+  w.epsLoading = true;
+  try {
+    if (w.src === 'tvmaze') {
+      const j = await getJson(`https://api.tvmaze.com/shows/${w.ext}/episodes`);
+      w.eps = j.filter(e => e.number).map(e => [e.season, e.number, e.name || '', e.airdate || '']);
+    } else if (w.src === 'jikan') {
+      const j = await getJson(`https://api.jikan.moe/v4/anime/${w.ext}/episodes`);
+      const named = new Map(j.data.map(e => [e.mal_id, [e.title || '', (e.aired || '').slice(0, 10)]]));
+      const n = Math.max(w.epCount || 0, j.data.length);
+      if (n) w.eps = [...Array(n)].map((_, i) => [1, i + 1, ...(named.get(i + 1) || ['', ''])]);
+    }
+  } catch (err) { console.warn('Episodes unavailable', err); }
+  delete w.epsLoading;
+  if (!w.eps) w.ext = null;
+  save();
+}
+// STUB 03. Shared search and compact cards until the two watch screen documents arrive.
+function watchScreen(){
+ const [route,arg='movie']=bindRoute(), log=route==='watched';
+ const matches=k=>k===arg||(arg==='anime'&&k==='animovie');
+ const items=log?[...db.watched,...db.watchlist.filter(w=>w.count&&!db.watched.some(x=>x.id===w.id))]:db.watchlist.filter(w=>matches(w.kind)&&!w.finished);
+ mount(()=>title('Watchlist',log?'The log':'Watchlist')+'<div class="tabs">'+['movie','tv','anime'].map(k=>link('watch/'+k,k)).join('')+link('watched','Watched')+'</div>'+
+ (log?'<input id="watchedInput" type="search" placeholder="Search watched" aria-label="Search watched">':'')+
+ form('watch',field('name','Title').replace('<input','<input autocomplete="off" id="watchInput"')+field('episodes','Episodes','number')+field('booking','Booked show','date')+field('cover','Cover URL','url'))+
+ '<small id="lookHint" role="status">type to search</small><div id="lookResults"></div><div id="catalogCards"></div>');
+ const input=$('#watchInput'),hint=$('#lookHint'),box=$('#lookResults'),cards=$('#catalogCards');
+ function draw(){
+  if(!cards.isConnected)return;
+  cards.innerHTML=list(items,(w)=>`<article data-id="${esc(w.id)}">${poster(w)}${row((w.title||w.name)+' · '+(w.kind==='animovie'?'劇場版':w.kind==='anime'?'アニメ':w.kind)+' · '+(w.epCount||w.episodes||w.episode||0)+' episodes '+(w.booking||''),log?esc((w.count||1)+' viewings · '+(w.rating||'Unrated'))+button('rate:'+w.id,'Rate')+button('rewatch:'+w.id,'Rewatch'):button('finish:'+w.id,'Watched'))}<details><summary>Details</summary><p>${esc(w.blurb||'')} ${/^https:\/\/en\.wikipedia\.org\/wiki\//.test(w.wiki)?`<a href="${esc(w.wiki)}" target="_blank" rel="noopener">Wikipedia ↗</a>`:''}</p><ol></ol></details></article>`);
+  $$('details',cards).forEach((el,i)=>el.ontoggle=async()=>{
+   const w=items[i];
+   if(!el.open||log||!['tv','anime'].includes(w.kind))return;
+   if(['tvmaze','jikan'].includes(w.src))await loadEps(w);
+   const eps=w.eps?.length?w.eps:Array.from({length:Math.min(5000,+w.epCount||+w.episodes||+w.episode||1)},(_,j)=>[1,j+1,'','']);
+   $('ol',el).innerHTML=eps.map(([s,n,t,d])=>`<li>${esc('S'+s+' E'+n+' '+t+' '+d)}</li>`).join('');
+  });
+  if(log)$('#watchedInput').dispatchEvent(new Event('input',{bubbles:true}));
+ }
+ draw();
+ enrichAll(items.filter(w=>w.title&&!coverURL(w)),draw);
+ let seq=0,timer,results=[],active=-1;
+ function paint(){
+  box.innerHTML=results.map((r,i)=>`<button type="button" class="btn ${i===active?'primary':'outline'}" data-hit="${i}">${esc([r.title,r.year,r.kind].filter(Boolean).join(' · '))}</button>`).join('');
+ }
+ function choose(i){
+  const r=results[i];if(!r)return;
+  input.value=r.title;input.form.hit=r;input.form.requestSubmit();
+ }
+ box.onclick=e=>choose(e.target.dataset.hit);
+ input.oninput=()=>{
+  clearTimeout(timer);const id=++seq,q=input.value.replace(/\s#\w+/g,'').trim();
+  input.form.hit=null;results=[];active=-1;paint();
+  hint.textContent=q.length<2?'type to search':'searching…';
+  if(q.length<2)return;
+  timer=setTimeout(async()=>{
+   if(!input.isConnected)return;
+   const hits=await lookTitles(q);
+   if(id!==seq||!input.isConnected)return;
+   results=(log?hits:[...hits].sort((a,b)=>Number(matches(b.kind))-Number(matches(a.kind)))).slice(0,8);
+   hint.textContent=results.length?results.length+' found':'no match. Enter adds it anyway';
+   active=results.length?0:-1;paint();
+  },380);
+ };
+ input.onkeydown=e=>{
+  if(e.key==='Escape'){seq++;clearTimeout(timer);results=[];active=-1;paint();hint.textContent='type to search';return}
+  if(!results.length)return;
+  if(e.key==='Enter'){e.preventDefault();choose(active)}
+  if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();active=(active+(e.key==='ArrowDown'?1:-1)+results.length)%results.length;paint()}
+ };
+}
+const LAND_URL = 'https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@master/geojson/ne_110m_land.geojson';
+const prj = ([lon, lat]) => `${(lon + 180).toFixed(1)} ${(90 - lat).toFixed(1)}`;
+async function landPath() {
+  let d = localStorage.getItem('marginalia.land');
+  if (d) return d;
+  const gj = await (await fetch(LAND_URL)).json();
+  const ring = r => 'M' + r.map(prj).join('L') + 'Z';
+  d = gj.features.flatMap(f => f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates)
+    .map(poly => poly.map(ring).join('')).join('');
+  try { localStorage.setItem('marginalia.land', d); } catch { }
+  return d;
+}
+
+// Pace both Nominatim consumers together, including country retries.
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+let queue=Promise.resolve(),nextGeo=0;
+function requestPlace(url){
+ const run=queue.then(async()=>{
+  await sleep(Math.max(0,nextGeo-Date.now()));
+  if(location.hash!=='#/travel')throw Error('Left travel');
+  nextGeo=Date.now()+1100;
+  return window.fetch(url);
+ });
+ queue=run.catch(()=>{});
+ return run;
+}
+const travelScreen=((fetch)=>{
+const geoCache = () => (db.settings.geo ||= {});
+async function geocode(q) {
+  const k = q.trim().toLowerCase(), c = geoCache();
+  if (!k) return null;
+  if (k in c && c[k]) return c[k];
+  try {
+    const look = async s => (await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(s)}`)).json())[0];
+    let r = await look(q);
+    if (!r && q.includes(',')) r = await look(q.split(',').pop());
+    c[k] = r ? [+r.lat, +r.lon] : null;
+  } catch { return null; }
+  save();
+  return c[k];
+}
+const tripQ = t => [t.place, t.country].filter(Boolean).join(', ');
+const tripGeo = t => geoCache()[tripQ(t).trim().toLowerCase()] || null;
+const homeQ = () => db.settings.home || 'Hyderabad, India';
+const homeGeo = () => geoCache()[homeQ().trim().toLowerCase()] || null;
+
+// ---- area silhouettes: boundary of the place (Nominatim polygon), fitted into a 100x100 box, cached
+const SHAPE_KEY = 'marginalia.shapes2';
+const shapes = () => { try { return JSON.parse(localStorage.getItem(SHAPE_KEY)) || {}; } catch { return {}; } };
+function fitShape(geom) {
+  const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.type === 'MultiPolygon' ? geom.coordinates : null;
+  if (!polys) return null;
+  const rings = polys.map(p => p[0]).filter(r => r.length > 3);
+  const pts = rings.flat(), lat0 = pts.reduce((s, p) => s + p[1], 0) / pts.length, cx = Math.cos(lat0 * Math.PI / 180);
+  const xs = pts.map(p => p[0] * cx), ys = pts.map(p => -p[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), s = 92 / Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0, 1e-6);
+  const ox = (100 - (Math.max(...xs) - x0) * s) / 2, oy = (100 - (Math.max(...ys) - y0) * s) / 2;
+  return rings.map(r => {
+    const step = Math.max(1, Math.floor(r.length / 160));
+    return 'M' + r.filter((_, i) => i % step === 0).map(([lo, la]) => `${(ox + (lo * cx - x0) * s).toFixed(1)} ${(oy + (-la - y0) * s).toFixed(1)}`).join('L') + 'Z';
+  }).join('');
+}
+async function shapeOf(q) {
+  const k = q.trim().toLowerCase(), c = shapes();
+  if (k in c) return c[k];
+  const look = async s => (await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&polygon_geojson=1&polygon_threshold=0.005&q=${encodeURIComponent(s)}`)).json())[0];
+  let d = null;
+  try {
+    let r = await look(q);
+    d = r && fitShape(r.geojson);
+    if (!d && r) { await new Promise(r => setTimeout(r, 1100)); const s = await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=5&polygon_geojson=1&polygon_threshold=0.005&lat=${r.lat}&lon=${r.lon}`)).json(); d = s && s.geojson && fitShape(s.geojson); }
+  } catch { return null; }
+  c[k] = d || '';
+  try { localStorage.setItem(SHAPE_KEY, JSON.stringify(c)); } catch { }
+  return c[k];
+}
+async function hydrateShapes() {
+  for (const el of $$('.sdc-shape[data-q]')) {
+    if (el.querySelector('path') || !document.contains(el)) continue;
+    const known = el.dataset.q.trim().toLowerCase() in shapes();
+    const d = await shapeOf(el.dataset.q);
+    if (d) el.innerHTML = `<path d="${d}"/>`; else el.classList.add('none');
+    if (!known) await new Promise(r => setTimeout(r, 1100));
+  }
+}
+
+// STUB 03. Compact world and destination views pending travel-home.md.
+async function hydrateWorld(all,frame){
+ let changed=false;
+ for(const q of new Set([homeQ(),...all.map(tripQ)])){
+  if(!frame.isConnected||location.hash!=='#/travel')return;
+  const known=geoCache()[q.trim().toLowerCase()];
+  if(await geocode(q)&&!known)changed=true;
+  await sleep(1100);
+ }
+ if(changed&&frame.isConnected&&location.hash==='#/travel')viewTravel();
+}
+return function(){
+ mount(travel);
+ const frame=$('.wm-frame');if(!frame)return;
+ const all=db.trips.map(t=>({...t,place:t.place||t.name})).filter(t=>!/^planned$/i.test(t.status));
+ const home=homeGeo(),point=([lat,lon])=>prj([+lon,+lat]);
+ const pin=(p,label)=>p?`<circle cx="${point(p).split(' ')[0]}" cy="${point(p).split(' ')[1]}" r="2" fill="#b45143"><title>${esc(label)}</title></circle>`:'';
+ frame.innerHTML=`<svg viewBox="0 0 360 180" width="100%" role="img" aria-label="Trip map"><path class="wm-land" fill="currentColor" fill-opacity=".17"/>${pin(home,homeQ())}${all.map(t=>{
+  const p=tripGeo(t);
+  return (p&&home?`<path d="M${point(home)}L${point(p)}" stroke="#b45143" stroke-width=".6" fill="none"/>`:'')+pin(p,t.place);
+ }).join('')}</svg>`;
+ landPath().then(d=>$$('.wm-land').forEach(el=>el.setAttribute('d',d))).catch(()=>{});
+ for(const el of $$('.sdc-shape')){
+  const coords=geoCache()[el.dataset.q.trim().toLowerCase()];
+  el.nextElementSibling.textContent=coords?coords.map(x=>Number(x).toFixed(2)).join(', '):'Locating…';
+ }
+ hydrateWorld(all,frame);hydrateShapes();
+};
+})(requestPlace);
+function tripTab(tab){return tab==='itinerary'?'days':tab==='packing'?'pack':tab||'story'}
+function travel(){const [,arg,sub]=bindRoute();
+
+ const trip=db.trips.find(x=>x.id===arg);
+ if(!trip)return title('Wanderlog','Elsewhere')+form('trips',field('name','Destination')+field('country','Country')+field('due','Departure','date')+field('status','Status',['Planned','Ongoing','Past'])+field('budget','Budget ₹','number'))+
+ '<div class="wm-frame"></div>'+thread(db.trips)+list(db.trips,x=>boarding(x)+`<svg class="sdc-shape" width="52" viewBox="0 0 100 100" data-q="${esc([x.place||x.name,x.country].filter(Boolean).join(', '))}"></svg><small></small>`+row((x.place||x.name)+' · '+x.status,link('travel/'+x.id,'Open')));
+ const tab=tripTab(sub);
+ return title('Wanderlog',trip.name,trip.status+' · '+money(trip.budget||0))+
+ link('travel','All trips')+['story','days','spend','pack'].map(k=>link('travel/'+arg+'/'+k,k)).join('')+
+ form('plans',field('name','Item')+(tab==='spend'?field('amount','Cost ₹','number'):''))+
+ list((db.plans||[]).filter(x=>x.parent===arg&&tripTab(x.tab)===tab),x=>row(x.name,x.amount?money(x.amount):''));
+}
+const amount=field('amount','Amount ₹','number'),nameField=field('name','Name');
+const sum=items=>items.reduce((total,x)=>total+Number(x.amount),0);
+function ledger(){const [,arg]=bindRoute();
+ const month=/^\d{4}-(0[1-9]|1[012])$/.test(arg)?arg:today().slice(0,7);
+ const shift=n=>{const d=new Date(month+'-01');d.setUTCMonth(d.getUTCMonth()+n);return 'money/'+d.toISOString().slice(0,7)};
+ const tx=ledgerRows().filter(x=>x.due?.slice(0,7)===month);
+ const income=sum(tx.filter(x=>x.kind==='Income')),spent=sum(tx.filter(x=>x.kind==='Expense'));
+ const date=month===today().slice(0,7)?today():month+'-01';
+ return title('This month','The ledger','Spent '+money(spent)+' · Income '+money(income)+' · Kept · '+(income?Math.round(100*(income-spent)/income):0)+'%')+
+ '<div class="tabs">'+link(shift(-1),'←')+month+link(shift(1),'→')+link('money','Current month')+'</div>'+
+ form('transactions',nameField+amount+field('kind','Type',['Expense','Income'])+field('category','Category')+'<label>Account<select name="accountId">'+window.mgAccOpts()+'</select></label>'+field('due','Date','date',date)+(db.cinemas.length?'<label hidden id="cinemaChoice">Cinema<select name="cinema"><option value="">None</option>'+db.cinemas.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select></label>':''))+
+ list(tx,x=>row([x.due,x.name,x.category].join(' · '),esc(x.kind)+' '+money(x.amount)+button('remove:'+x.id,'Remove')))+
+ '<h2>Envelopes.</h2>'+form('budgets',field('name','Category')+amount+field('month','Month','month',month))+
+ list(envelopes(month),x=>{const used=sum(tx.filter(t=>t.category===x.name&&t.kind==='Expense'));return row(x.name,ring(used,x.amount)+money(used)+' / '+money(x.amount))});
+}
+function processDues(){/* STUB 03 finance. Await EMI and card posting rules before moving money. */}
+// STUB D3. The 30 positions and inclusive day-30 total follow Q14.
+// Full cycle calculation and final dial markup await finance-subscriptions.md.
+function renewalMeter(items,total){
+ const point=(day,r)=>{
+  const angle=2*Math.PI*day/30;
+  return [140+r*Math.sin(angle),140-r*Math.cos(angle)];
+ };
+ const ticks=Array.from({length:30},(_,day)=>{
+  const [x,y]=point(day,118),[x2,y2]=point(day,day%7?124:128);
+  return '<line class="tk '+(day%7?'':'wk')+'" x1="'+x+'" y1="'+y+'" x2="'+x2+'" y2="'+y2+'"/>';
+ }).join('');
+ const orbs=items.map((x,i)=>{
+  const day=(Date.parse(x.due)-Date.parse(today()))/86400000;
+  if(!(day>=0&&day<30))return '';
+  const [cx,cy]=point(day,106);
+  return '<g class="orb spine-'+i%8+'"><title>'+esc(x.name+' · '+x.due)+'</title><circle class="halo" cx="'+cx+'" cy="'+cy+'" r="11"/><circle class="core" cx="'+cx+'" cy="'+cy+'" r="6"/></g>';
+ }).join('');
+ return '<div class="meter"><div class="meter-dial"><svg class="dial" viewBox="0 0 280 280" aria-label="Renewals over the next 30 days" role="img"><circle class="track" cx="140" cy="140" r="106"/>'+ticks+orbs+'<text class="today-l" x="140" y="10">TODAY</text><text class="c-name" x="140" y="146">30 days</text></svg></div><div><span class="odo-l">Upcoming renewals</span><span class="odo-n">'+money(total)+'</span></div></div>';
+}
+function financeView(){const [route]=bindRoute();
+ if(route==='money')return ledger();
+ const config={
+ accounts:['Net worth',amount+field('kind','Type',['Bank','Card','Loan','Cash'])+field('emi','EMI ₹','number')+field('due','Next due','date')],
+ assets:['Kept',amount+field('due','Warranty ends','date')+field('document','Document reference')],
+ subs:['The meter',amount+field('cycle','Cycle',['Monthly','Yearly','Weekly','Quarterly','Trial'])+field('due','Renews','date')],
+ coupons:['Coupons',field('code','Code')+field('due','Expires','date')],
+ plate:['Plate',amount+field('due','Date','date',today())+field('dish','Dish')+field('feedback','Feedback',['Love','Meh'])]
+ };
+ const [heading,fields]=config[route],items=financeItems(route);
+ const total=route==='accounts'?money(items.reduce((n,x)=>n+((isLiab(x)||['Card','Loan'].includes(x.kind))?-1:1)*x.amount,0)):
+ route==='assets'?money(sum(items)):'';
+ if(route==='subs'){
+  const upcoming=items.filter(x=>x.due>=today()&&x.due<=addDays(today(),30));
+  return title('Subscriptions',heading)+renewalMeter(items,sum(upcoming))+form(route,nameField+fields)+
+   list(items,x=>row([x.name,x.cycle,x.due].join(' · '),money(x.amount)));
+ }
+ if(route==='coupons')return title('Coupons',heading)+form(route,nameField+fields)+list(items,x=>{
+  const state=!x.due?'No expiry':x.due<today()?'Expired':x.due===today()?'Expires today':'Valid';
+  return row([x.name,x.code,x.due].filter(Boolean).join(' · '),'<span class="pill '+(state==='Expired'?'p-over':state==='Expires today'?'p-today':'p-done')+'">'+state+'</span>');
+ });
+ return title(finance[route],heading,total)+form(route,nameField+fields)+list(items,x=>(route==='plate'?dish():route==='assets'&&x.emiTotal?ring(x.emiPaid,x.emiTotal):'')+row([x.name,x.kind,x.cycle,x.code,x.due,x.document,x.dish,x.feedback].filter(Boolean).join(' · '),(x.amount?money(x.amount):'')+(route==='plate'?button('star:'+x.id,x.star?'★ Favourite':'☆ Favourite'):'')));
+}
+function preview(){
+ if(!$('#body'))return;
+ const s=$('#body').value;
+ $('#count').textContent=(s.match(/\S+/g)||[]).length+' words';
+ $('#preview').innerHTML=md(s);
+}
+page.onchange=e=>{
+ if(!e.target.matches('#preview [data-line]'))return;
+ const body=$('#body'),lines=body.value.split('\n'),i=Number(e.target.dataset.line);
+ lines[i]=lines[i].replace(/\[[ xX]\]/,e.target.checked?'[x]':'[ ]');
+ body.value=lines.join('\n');
+ body.dispatchEvent(new Event('input',{bubbles:true}));
+};
+page.oninput=e=>{
+ const [,arg,sub]=bindRoute();
+ if(e.target.id==='watchedInput'){
+  for(const el of $$('#catalogCards article',page))el.hidden=!el.textContent.toLowerCase().includes(e.target.value.toLowerCase());
+  return;
+ }
+ if($('#cinemaChoice')){
+  const form=e.target.form;
+  if(form?.dataset.add==='transactions')$('#cinemaChoice').hidden=form.elements.category.value.trim().toLowerCase()!=='entertainment'||form.elements.kind.value!=='Expense';
+ }
+ if(e.target.id==='apSearch'){
+  page.querySelectorAll('[data-brand]').forEach(el=>el.hidden=!el.dataset.brand.toLowerCase().includes(e.target.value.trim().toLowerCase()));
+  return;
+ }
+ if(e.target.closest('[data-add=quick]')){
+  $('.parse').innerHTML=e.target.value.trim()?chips(parseQuick(e.target.value)):'';
+  return;
+ }
+ if(!['body','tags','noteTitle'].includes(e.target.id))return;
+ const note=db.notes.find(x=>x.id===(sub||arg));
+ if(note){note[e.target.id==='noteTitle'?'title':e.target.id]=e.target.id==='tags'?e.target.value.split(',').map(t=>t.trim()).filter(Boolean):e.target.value;note.updated=Date.now();
+ if(e.target.id==='noteTitle'&&$('.note-item.on .nt'))$('.note-item.on .nt').textContent=note.title;preview();save();
+  if($('#body')===e.target&&$('.note-item.on .ns'))$('.note-item.on .ns').textContent=note.body;
+ }
+};
+
+page.onsubmit=e=>{
+ e.preventDefault();
+ const [k,id]=e.target.dataset.add.split(':');
+ const x={...Object.fromEntries(new FormData(e.target)),id:uid()};
+ if(!x.name.trim())return toast('Enter a name.');
+ if(k==='watch')x.hit=e.target.hit;
+ addEntry(k,x,id);
+};
+page.onclick=e=>{
+ if(!e.target.dataset.act)return;
+ const [act,id]=e.target.dataset.act.split(':');
+ const find=k=>db[k].find(x=>x.id===id);
+ const w=db.watched.find(x=>x.id===id)||db.watchlist.find(x=>x.id===id),t=find('tasks');
+ switch(act){
+ case 'preview':previewMode=!previewMode;render();return;
+ case 'copy':{
+  const apps=Array.isArray(db.apps)?db.apps:Object.values(db.apps).flat().flatMap(g=>g.apps);
+  navigator.clipboard.writeText(apps.find(a=>a.id===id).code).then(()=>toast('Copied.'),()=>toast('Copy failed.'));return;
+ }
+ case 'mute':t.remind=!t.remind;t.notified=false;break;
+ case 'done':
+  t.done=!t.done;t.doneAt=t.done?Date.now():null;
+  if(t.done)toast(DONE_QUIPS[Math.floor(Math.random()*DONE_QUIPS.length)],t.text||t.name);
+  if(t.done&&t.due&&t.repeat&&t.repeat!=='Never'){
+   const d=new Date(task(t).due),rep=t.repeat.toLowerCase();
+   if(rep==='monthly')d.setMonth(d.getMonth()+1);else d.setDate(d.getDate()+(rep==='weekly'?7:1));
+   if(rep==='weekdays')while([0,6].includes(d.getDay()))d.setDate(d.getDate()+1);
+   db.tasks.push({...t,id:uid(),done:false,doneAt:null,notified:false,due:d.getTime()});
+  }break;
+ case 'pin':{const n=find('notes');n.pinned=!(n.pinned??n.pin);break}
+ case 'convert':{
+  const note=find('notes');
+  const lines=(note.body.trim()||note.title||note.name).split('\n').filter(line=>line.trim());
+  for(const line of lines){
+   const text=line.replace(/^\s*[-*] (?:\[[ xX]\] )?/,'');
+   db.tasks.push({...makeTask(parseQuick(text)),done:/^\s*[-*] \[x\]/i.test(line)});
+  }
+  toast('Tasks created',String(lines.length));break;
+ }
+ case 'basket':{const item=db.grocery.items.find(x=>x.id===id);item.basket=!item.basket;break}
+ case 'checkout':db.grocery.orders.unshift({id:uid(),name:db.grocery.items.filter(x=>x.basket).map(x=>x.name).join(', '),due:today()});db.grocery.items=db.grocery.items.filter(x=>!x.basket);break;
+ case 'star':{
+  const bill=find('plate');bill.star=!bill.star;
+  if(bill.star){
+   toast('Saved to favourites',bill.name);
+   requestAnimationFrame(()=>page.querySelector('[data-act="star:'+id+'"]')?.closest('.row')?.animate(
+    [{transform:'translateY(6px)',opacity:.4},{transform:'translateY(0)',opacity:1}],{duration:350}));
+  }
+  break;
+ }
+
+ case 'finish':{
+  const item=db.watchlist.find(x=>x.id===id);
+  db.watchlist=db.watchlist.filter(x=>x!==item);
+  if(!db.watched.includes(w))db.watched.push(item);
+  w.watchedAt=Date.now();w.count=(w.count||0)+1;break;
+ }
+ case 'rewatch':if(!db.watchlist.some(x=>x.id===id))db.watchlist.push({...w,finished:false});location.hash='#/watch/'+w.kind;break;
+ case 'rate':{const rating=prompt('Rating out of 10');if(!rating||!(+rating>=0&&+rating<=10))return;w.rating=rating+'/10';break}
+ case 'remove':{
+  const txn=find('txns'),source=db;removeTxn(txn);
+  toast('Removed',txn.note||txn.name,[{label:'Undo',fn:()=>{if(source===db){addTxn(txn);save();render()}}}]);break;
+ }
+ case 'importPlate':for(const x of db.plate||[])if(!db.restaurants.some(r=>r.name===x.name))db.restaurants.push({id:uid(),name:x.name,cuisine:''});break;
+ default:return;
+ }
+ save();render();
+};
+  // Owner's display name. Keep the original shell and storage identifiers intact.
+  $('.brand').textContent='gentle summer.';
+  const displayName=()=>{if(document.title.endsWith('Marginalia'))document.title=document.title.replace(/Marginalia$/,'gentle summer')};
+  new MutationObserver(displayName).observe($('title'),{childList:true});
+  const FIN_VIEWS = ['accounts', 'money', 'subs', 'assets', 'coupons', 'vouchers', 'plate'];
+  function setMode(mode) {
+    document.body.dataset.mode = mode;
+    $$('.mode a').forEach(a => a.classList.toggle('on', a.dataset.mode === mode));
+    $$('#finNav a').forEach(x => x.classList.toggle('active', location.hash.startsWith('#/' + x.dataset.view)));
+    $('#curSeg').innerHTML = Object.keys(LOCALES).map(c => `<button class="${c === db.settings.currency ? 'on' : ''}" data-cur="${c}">${c}</button>`).join('');
+  }
+  $('#curSeg').onclick = e => { e.stopPropagation(); const c = e.target.dataset.cur; if (c) { db.settings.currency = c; save(); render(); } };
+
+  function render() {
+    try { render0(); } catch (err) { console.error(err); main.innerHTML = `<pre style="white-space:pre-wrap;color:#b3261e;padding:24px">${esc(err.stack || err)}</pre>`; }
+  }
+  function render0() {
+    const [, view = 'today', a, b] = location.hash.split('/');
+    $$('#nav a').forEach(x => x.classList.toggle('active', x.dataset.view === view));
+    setMode(FIN_VIEWS.includes(view) ? 'finance' : 'life');
+    if (FIN_VIEWS.includes(view) && view !== 'accounts') processDues();
+    if (view === 'notebooks') { if (a) viewNotes(b, a); else viewNotebooks(); }
+    else if (view === 'accounts') viewAccounts();
+    else if (view === 'notes') viewNotes(a);
+    else if (view === 'watch') viewWatch(a);
+    else if (view === 'watched') viewWatched(a);
+    else if (view === 'cinemas') window.viewCinemas(main, db, save, a);
+    else if (view === 'restaurants') window.viewRestaurants(main, db, save, a);
+    else if (view === 'grocery') window.viewGrocery(main, db, save);
+    else if (view === 'vault') window.viewVault(main, db, save);
+    else if (view === 'apps') window.viewApps(main, db, save, a);
+    else if (view === 'travel') { try { viewTravel(a, b); } catch (err) { console.error(err); main.innerHTML = `<pre style="white-space:pre-wrap;color:#b3261e;padding:24px">${esc(err.stack || err)}</pre>`; } }
+    else if (view === 'subs') viewSubs();
+    else if (view === 'money') viewMoney(a);
+    else if (view === 'assets') viewAssets();
+    else if (view === 'coupons') viewCoupons();
+    else if (view === 'vouchers') window.viewVouchers(main, db, save);
+    else if (view === 'plate') viewPlate();
+    else if (view === 'calendar') viewCalendar();
+    else if (view === 'tasks') viewTasks(a || 'all', b ? decodeURIComponent(b) : '');
+    else viewToday();
+    updateFoot();
+  }
+  let lastHash = location.hash;
+  addEventListener('hashchange', () => {
+    const p = lastHash.split('/'), n = location.hash.split('/'); lastHash = location.hash;
+    const sameTrip = p[1] === 'travel' && n[1] === 'travel' && p[2] && p[2] === n[2];
+    const y = scrollY; render(); scrollTo({ top: sameTrip ? y : 0 });
+  });
+
+  const canNotify = () => 'Notification' in window && Notification.permission === 'granted';
+
+  function checkReminders() {
+    const now = Date.now();
+    db.tasks.filter(t => !t.done && t.remind && t.due && t.due <= now && !t.notified).forEach(t => {
+      t.notified = true;
+      if (canNotify()) {
+        try { new Notification('Marginalia reminder', { body: t.text, tag: t.id }); }
+        catch (err) { console.warn('Marginalia: system notification failed, falling back to toast.', err); }
+      }
+      toast('Reminder', t.text, [
+        { label: 'Done', fn: () => { t.done = true; t.doneAt = Date.now(); save(); render(); } },
+        { label: '+10m', fn: () => { t.due = Date.now() + 600e3; t.notified = false; save(); render(); } },
+        { label: '+1h', fn: () => { t.due = Date.now() + 3600e3; t.notified = false; save(); render(); } }
+      ], 0);
+    });
+    rollSubs();
+    const isTrial = s => !!s.trialEnd && s.trialEnd >= startOfDay().getTime();
+    liveSubs().forEach(s => {
+      const d = daysTo(s.next), trial = isTrial(s);
+      if (d > (trial ? 2 : 1) || s.warned === s.next) return;
+      s.warned = s.next;
+      const when = d === 0 ? 'today' : d === 1 ? 'tomorrow' : `in ${d} days`;
+      const title = trial ? `${s.name} trial ends ${when}` : `${s.name} renews ${when}`;
+      const msg = trial ? `Then ${money(s.amount)} ${CYCLES[s.cycle].label.toLowerCase()}. Cancel now if it’s not worth it.` : `${money(s.amount)} ${when}.`;
+      if (canNotify()) { try { new Notification(title, { body: msg, tag: 'sub-' + s.id }); } catch (err) { console.warn('Marginalia: renewal notification failed.', err); } }
+      toast(title, msg, [{ label: 'View', fn: () => { location.hash = '#/subs'; } }], 0);
+    });
+    save();
+    const over = db.tasks.filter(isOver).length;
+    document.title = (over ? `(${over}) ` : '') + 'Marginalia';
+    updateFoot();
+  }
+
+  function updateFoot() {
+    const open = db.tasks.filter(t => !t.done).length;
+    $('#navFoot').textContent = open ? `${plural(open, 'open task')}. You’ve got this.` : 'Inbox zero. Frame this moment.';
+  }
+
+  $('#notifyBtn').onclick = async () => {
+    if (!('Notification' in window)) return toast('Not supported', 'This browser can’t do system notifications. In-app reminders still work.');
+    const p = await Notification.requestPermission();
+    toast(p === 'granted' ? 'Notifications on' : 'Notifications off', p === 'granted' ? 'We’ll nag you politely.' : 'In-app reminders will still appear while this tab is open.');
+    syncNotifyBtn();
+  };
+  function syncNotifyBtn() {
+    const on = canNotify();
+    $('#notifyBtn').innerHTML = `Notifications<span class="hk-state ${on ? 'on' : ''}">${on ? 'On' : 'Off'}</span>`;
+  }
+
+  // ---------------------------------------------------------------- chrome
+  const applyTheme = t => { document.documentElement.dataset.theme = t; localStorage.setItem(THEME_KEY, t); };
+  applyTheme(localStorage.getItem(THEME_KEY) ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : ''));
+  $('#themeBtn').onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? '' : 'dark');
+
+  addEventListener('scroll', () => {
+    const h = document.documentElement;
+    const max = h.scrollHeight - h.clientHeight;
+    $('#progress').style.width = (max > 0 ? h.scrollTop / max * 100 : 0) + '%';
+  });
+
+  $('#navNewNote').onclick = newNote;
+  const hk = $('#hk');
+  const toggleHk = force => {
+    const open = force ?? !hk.classList.contains('open');
+    hk.classList.toggle('open', open);
+    $('#hkBtn').setAttribute('aria-expanded', open);
+  };
+  $('#hkBtn').onclick = e => { e.stopPropagation(); toggleHk(); };
+  addEventListener('click', e => { if (!hk.contains(e.target)) toggleHk(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') toggleHk(false); });
+  const focusQuick = () => {
+    if (!$('#quickInput')) { location.hash = '#/tasks/all'; setTimeout(() => $('#quickInput')?.focus(), 30); }
+    else $('#quickInput').focus();
+  };
+  $('#navNewTask').onclick = focusQuick;
+  $('#helpBtn').onclick = () => $('#helpDlg').showModal();
+
+  let keysOn = localStorage.getItem('marginalia.keys') === '1';
+  const keyStyle = document.head.appendChild(document.createElement('style'));
+  const keyTgl = document.createElement('label');
+  keyTgl.className = 'keys-tgl';
+  keyTgl.style.cssText = 'display:flex;align-items:center;gap:10px;margin:8px 0 18px;cursor:pointer;font:600 11px var(--mono,monospace);letter-spacing:.1em;text-transform:uppercase';
+  keyTgl.innerHTML = '<input type="checkbox"><span>Enable keyboard shortcuts</span>';
+  $('#helpDlg h2').after(keyTgl);
+  const keyBox = keyTgl.querySelector('input');
+  const applyKeys = () => {
+    keyBox.checked = keysOn;
+    keyStyle.textContent = keysOn ? '' : '.toc kbd{display:none}';
+  };
+  keyBox.onchange = () => { keysOn = keyBox.checked; localStorage.setItem('marginalia.keys', keysOn ? '1' : '0'); applyKeys(); };
+  applyKeys();
+
+  addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e' && /^#\/(notes|notebooks\/)/.test(location.hash)) {
+      e.preventDefault(); previewMode = !previewMode; render(); return;
+    }
+    const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName);
+    if (e.key === 'Escape' && typing) { document.activeElement.blur(); return; }
+    if (typing || e.ctrlKey || e.metaKey || e.altKey || $('#helpDlg').open || !keysOn) return;
+    const k = e.key.toLowerCase();
+    if (k === '1') location.hash = '#/today';
+    else if (k === '2') location.hash = '#/notebooks';
+    else if (k === '3') location.hash = '#/notes';
+    else if (k === '4') location.hash = '#/tasks/all';
+    else if (k === '5') location.hash = '#/watch/movie';
+    else if (k === '6') location.hash = '#/watched';
+    else if (k === 'l' || k === 'L') location.hash = '#/travel';
+    else if (k === 'c') location.hash = '#/calendar';
+    else if (k === '7') location.hash = '#/money';
+    else if (k === 'h') toggleHk();
+    else if (k === 'n') { e.preventDefault(); newNote(); }
+    else if (k === 'b') { e.preventDefault(); location.hash = '#/notebooks'; setTimeout(() => $('#newNbInput')?.focus(), 30); }
+    else if (k === 'w') { e.preventDefault(); if (!$('#watchInput')) location.hash = '#/watch/movie'; setTimeout(() => $('#watchInput')?.focus(), 30); }
+    else if (k === 't') { e.preventDefault(); focusQuick(); }
+    else if (k === '/') { e.preventDefault(); ($('#watchedInput') || $('#txnForm [name=amount]') || $('#quickInput'))?.focus(); }
+    else if (e.key === '?') $('#helpDlg').showModal();
+  });
+
+  // Keep other tabs in sync.
+  addEventListener('storage', e => {
+    if (e.key !== STORE_KEY || !e.newValue) return;
+    try { db = normalize(JSON.parse(e.newValue)); render(); }
+    catch (err) { console.error('Marginalia: could not sync from another tab', err); }
+  });
+
+  // ---------------------------------------------------------------- boot
+  if (!location.hash) history.replaceState(null, '', '#/today');
+  syncNotifyBtn();
+  render();
+  checkReminders();
+  setInterval(checkReminders, 15000);
+  setInterval(() => { if (location.hash.startsWith('#/today')) { /* refresh relative times without stealing focus */ if (!/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) render(); } }, 60000);
+})();

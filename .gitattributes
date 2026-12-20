@@ -1,0 +1,3 @@
+# Preserve the source bytes used in the reconstruction checks.
+Marginalia/** -text
+*.mjs text eol=lf

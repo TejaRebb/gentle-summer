@@ -1,0 +1,8 @@
+.vs/
+bin/
+obj/
+*.user
+*.tmp.js
+marginalia.db
+marginalia.db-*
+backups/

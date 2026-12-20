@@ -1,0 +1,20 @@
+/* STUB pending 03-screens/tasks.md */
+
+/* STUB 03 form layout */
+
+#main {overflow-wrap:anywhere}
+#main .row, #main form[data-add] {display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+#main .row {border-bottom:1px solid var(--line);padding:12px 0;font-size:14px}
+#main .row>span {flex:1;min-width:100px}
+#main form[data-add] {margin:22px 0;align-items:end}
+#main form[data-add] label {flex:1;min-width:min(128px,100%);font:11px var(--mono);color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+#main form[data-add] :is(input,select) {display:block;min-width:0;width:100%;font:15px var(--sans);margin-top:7px;height:43px}
+#main form[data-add] :is(input:not([type=text]),select) {background:var(--surface);border:1px solid var(--line);color:var(--ink);padding:8px;border-radius:var(--radius)}
+#main form[data-add] .btn {min-height:43px}
+#main .quick {flex:1;min-width:min(220px,100%)}
+#main .quick input {margin:0;height:54px;font-size:17px}
+#main form[data-add=quick] {align-items:center;margin-bottom:0}
+#main .action {text-decoration:none}
+#main .editor,#main .note-list,#main .grid>* {min-width:0}
+#main .preview {white-space:pre-wrap}
+#main .tabs {align-items:center}
