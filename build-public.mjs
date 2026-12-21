@@ -8,7 +8,7 @@ const root=fileURLToPath(new URL('.',import.meta.url))
 const src=join(root,'Marginalia','wwwroot'), out=join(root,'dist')
 let html=readFileSync(join(src,'index.html'),'utf8')
 const files=[...html.matchAll(/(?:href|src)="([\w.-]+\.(?:css|js))(\?[^"]*)?"/g)]
-assert.equal(files.length,35,'Review the web asset list before publishing')
+assert.equal(files.length,36,'Review the web asset list before publishing')
 const extras=['app.webmanifest','icon-180.png','icon-192.png','icon-512.png']
 const allowed=new Set([...extras,'sw.js','index.html','.nojekyll',...files.map(m=>m[1])])
 if(existsSync(out))for(const file of readdirSync(out))assert(allowed.has(file),'Unexpected file in dist: '+file)

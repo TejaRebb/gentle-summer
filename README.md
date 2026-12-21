@@ -12,7 +12,7 @@ The application is called **gentle summer**. The solution, .NET namespace and lo
 | --- | --- |
 | Continue development | Branch from `main` and run the .NET project below. Commit source files only. |
 | Try the public client | [Open gentle summer](https://gentlesummer.com/). Its data stays in the current browser profile on that origin. |
-| Compare the usual price with what you paid | [Money → Quiet savings](https://gentlesummer.com/#/money/savings) |
+| Record money actually set aside | [Money → Real savings](https://gentlesummer.com/#/money/reserve) |
 | Track app benefits | Open Finance → App savings. The original `#/referrals` URL remains valid. |
 | Back up an installation | Housekeeping → Export JSON. Keep this file outside the repository. |
 | Reproduce a release | Run `node build-public.mjs` from the root and test `dist` before publishing. |
@@ -113,13 +113,15 @@ git worktree remove ../gentle-summer-release
 
 To roll back a release, revert the affected release commit on a branch based on the latest `origin/gh-pages`, review the diff and push the revert to `gh-pages`. Check HTTPS, the storage notice and a fresh browser profile after deployment. Domain DNS, mail routing and certificate provisioning are separate from the source branch.
 
-### Quiet savings
+### Money and savings
 
-In **Money**, enter an expense and the amount paid. Tap **Paid less? Track savings** to enter the usual price and an optional note about the deal. The preview shows the difference and percentage off. Add the transaction once. For a purchase already in the ledger, tap **Add usual price** under that expense instead.
+**Real savings** records manual deposits and withdrawals. Only record money you have already moved. The tracker does not initiate transfers or add to net worth.
 
-**Quiet savings** shows comparisons by purchase month or across all time. The overall percentage is the total saved divided by the total usual price of compared expenses. Mark a purchase **Set aside** once you have saved that difference yourself. This mark records your progress without transferring funds. Only the actual expense affects account balances and budget usage.
+For expenses with a price comparison, Money and category budgets use the usual price. Account balances reflect the amount paid. The ledger is a budgeting view. Use actual payment records for reconciliation.
 
-Use **Edit** to correct or remove a comparison. Changing the usual price clears the set-aside mark. Removing a transaction removes its comparison and Undo restores both. The separate App savings tracker handles coupons, credits and passes. Its totals may overlap with these comparisons, so the app keeps them separate.
+The private wishlist uses virtual progress. Discounts fill open wishes in order. Reordering redistributes that progress. Marking an item bought consumes its share of virtual progress. Enter any actual expense separately. Removing a wish releases progress. Removing a comparison restores the actual price in Money. Previous set-aside marks are retained as history and never create deposits.
+
+The private view uses a local PIN screen lock. Data in browser storage, exported JSON and the local development database remains readable. Protect your device and backups. There is no PIN recovery service.
 
 ### Install on your phone
 

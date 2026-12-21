@@ -6,16 +6,17 @@ Paste this paragraph into the next chat and attach the next screen’s reference
 
 > Continue [Gentle Summer](https://github.com/mattaparthikp/gentle-summer) from the latest main branch. Read HANDOFF.md, README.md and the relevant screen reports, then check the current code and Git status. We finished Watchlist, screen 5 of 25. Implement the screen I name from the attached reference photos. Check line coverage and ask for missing ranges while continuing any independent work. Preserve the current design, existing data, Today customizations and App savings. Use isolated browser tests, check mobile and desktop layouts, and document gaps. Follow my instructions for committing or publishing. Tell me which version you actually verified.
 
-## Quiet savings
+## Money and private wishlist
 
-- The Money route supports `#/money/savings`, `#/money/YYYY-MM/savings`, `#/money/all/savings` and `#/money/YYYY-MM/deal` for expanded entry. Keep these when rebuilding the finance screens.
-- In `app.js`, expense transactions can carry `deal: {usual, method, aside}`. Use the amount actually paid for bookkeeping. Compute differences in hundredths using `priceGap`. The boolean aside records a manual action and creates no transfer. No migration or additional storage key is needed. Avoid summing these figures with App savings.
-- The presentation is in `finance.css`. Run `node build-public.mjs` then `node verify-mobile.mjs` to check offline creation, editing, invalid prices, set-aside state, rollback, undo, month filtering and totals.
+- Preserve the ledger heading interaction and local screen lock in savings.js. The private screen is never a hash route. Lock on navigation, page hide and inactivity. Keep private values out of the public ledger, links, and toast messages.
+- Transactions still store the actual paid amount. Money displays deal.usual and budgets against it. Only applyTxn updates the account with actual amounts. Keep previous deal.aside as historical metadata.
+- db.wishes is a priority list with targets in hundredths. Claimed wishes consume their target first. Open wishes share the remaining discounts from the top down. Derive progress again after edits, removals or undo. The unrelated db.realSavings holds signed entries in hundredths for the manual tracker at #/money/reserve.
+- db.bookLock controls screen access. It does not encrypt stored data or exports. Keep the disclosure visible during setup. Run the mobile test in a disposable profile.
 
 ## Mobile and offline release
 
 - At 980px and below, mobile.css and mobile.js provide a dock, a More dialog using the existing navigation and a single-pane note editor. Check touch controls, date entry and safe areas when adding screens.
-- The public build generates sw.js using pwa/worker.js, the versioned list of 35 CSS and JS files, HTML, icons and manifest. Keep new assets in the build list. Close all app windows and reopen after an online update to activate a waiting worker. The local .NET server remains separate.
+- The public build generates sw.js using pwa/worker.js, the versioned list of 36 CSS and JS files, HTML, icons and manifest. Keep new assets in the build list. Close all app windows and reopen after an online update to activate a waiting worker. The local .NET server remains separate.
 - Keep marginalia.v1 compatible. Public saves write synchronously to localStorage and request persistence when supported. Clearing site data can erase entries. See README for backup and installation steps.
 - verify-mobile.mjs runs against dist with an isolated persistent Chromium profile. It tests a next-day offline restart, a second offline entry, failed writes, note editing and 21 routes at three widths. Set PHONE_PREVIEW to an existing folder to capture screenshots.
 

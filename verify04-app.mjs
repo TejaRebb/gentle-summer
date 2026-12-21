@@ -62,7 +62,7 @@ try{
  assert.equal((await stored()).notes[0].title,'Welcome to Marginalia')
  assert.equal((await stored()).notebooks[0].name,'Loose pages')
  assert.equal(await p.locator('link[rel=stylesheet][href*="?v="]').count(),26)
- assert.equal(await p.locator('script[src*="?v="]').count(),9)
+ assert.equal(await p.locator('script[src*="?v="]').count(),10)
  assert.equal(await p.locator('nav.toc').evaluate(e=>e.offsetWidth),250)
  assert.equal(await p.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(251, 250, 247)')
  await p.click('#hkBtn');await p.click('#helpBtn')
