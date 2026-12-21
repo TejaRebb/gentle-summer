@@ -12,7 +12,8 @@ The application is called **gentle summer**. The solution, .NET namespace and lo
 | --- | --- |
 | Continue development | Branch from `main` and run the .NET project below. Commit source files only. |
 | Try the public client | [Open gentle summer](https://gentlesummer.com/). Its data stays in the current browser profile on that origin. |
-| Check the savings tracker | Open Finance → App savings. The original `#/referrals` URL remains valid. |
+| Compare the usual price with what you paid | [Money → Quiet savings](https://gentlesummer.com/#/money/savings) |
+| Track app benefits | Open Finance → App savings. The original `#/referrals` URL remains valid. |
 | Back up an installation | Housekeeping → Export JSON. Keep this file outside the repository. |
 | Reproduce a release | Run `node build-public.mjs` from the root and test `dist` before publishing. |
 
@@ -111,6 +112,14 @@ git worktree remove ../gentle-summer-release
 ```
 
 To roll back a release, revert the affected release commit on a branch based on the latest `origin/gh-pages`, review the diff and push the revert to `gh-pages`. Check HTTPS, the storage notice and a fresh browser profile after deployment. Domain DNS, mail routing and certificate provisioning are separate from the source branch.
+
+### Quiet savings
+
+In **Money**, enter an expense and the amount paid. Tap **Paid less? Track savings** to enter the usual price and an optional note about the deal. The preview shows the difference and percentage off. Add the transaction once. For a purchase already in the ledger, tap **Add usual price** under that expense instead.
+
+**Quiet savings** shows comparisons by purchase month or across all time. The overall percentage is the total saved divided by the total usual price of compared expenses. Mark a purchase **Set aside** once you have saved that difference yourself. This mark records your progress without transferring funds. Only the actual expense affects account balances and budget usage.
+
+Use **Edit** to correct or remove a comparison. Changing the usual price clears the set-aside mark. Removing a transaction removes its comparison and Undo restores both. The separate App savings tracker handles coupons, credits and passes. Its totals may overlap with these comparisons, so the app keeps them separate.
 
 ### Install on your phone
 

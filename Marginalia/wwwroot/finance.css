@@ -15,3 +15,72 @@ body[data-mode="finance"] #main form[data-add] select[name] {
 }
 
 .hk-cur {display:none}
+
+/* Quiet savings */
+.qs-book{max-width:700px;margin:32px auto 80px;font-variant-numeric:tabular-nums}
+.qs-book a,.qs-link{text-decoration:none}
+.qs-link,.qs-heading,.qs-actions,.qs-line,.qs-values,.qs-period{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.qs-link{border-block:1px solid var(--line);padding:12px 0;color:var(--ink)}
+.qs-link span{font:21px var(--serif)}
+.qs-link span:before{content:'✳';color:var(--accent);margin-right:8px}
+.qs-link b,.qs-period>a,.qs-back,.qs-help a{color:var(--accent);font:500 14px var(--sans)}
+.qs-new{flex:1 0 65%;grid-column:1/-1;min-width:0}
+.qs-new:has(.qs-toggle[hidden]){display:none}
+.qs-toggle,.qs-price,.qs-clear,.qs-mark{font:500 14px var(--sans);color:var(--accent);background:none;border:0;padding:0;min-height:40px;cursor:pointer;text-align:left}
+.qs-toggle{width:100%;display:flex;align-items:center;justify-content:space-between}
+.qs-toggle:after{content:'+';font:20px var(--sans)}
+.qs-toggle[aria-expanded=true]:after{content:'−'}
+.qs-price{font-size:13px;min-height:32px}
+.qs-fields:not([hidden]){display:grid;grid-template-columns:1fr 1.3fr;gap:14px;padding:14px 0;border-top:1px dashed var(--line)}
+.qs-fields em{font:italic 12px var(--serif);text-transform:none;letter-spacing:0}
+.qs-fields output{grid-column:1/-1;color:var(--green);font:500 15px/1.35 var(--sans)}
+.qs-fields output.invalid,.qs-clear,.qs-dialog [role=alert]{color:var(--red)}
+.qs-dialog{padding:26px;overflow-wrap:anywhere;max-width:min(92vw,500px)}
+.qs-dialog h2{font:30px var(--serif);margin:12px 0 6px}
+.qs-dialog p,.qs-sub,.qs-help,.qs-receipt p,.qs-total p{font:14px/1.5 var(--sans);color:var(--muted);margin:6px 0 16px}
+.qs-dialog label{font:12px var(--mono);color:var(--muted)}
+.qs-dialog .btn,.qs-heading .btn,.qs-actions .lbl{min-height:42px;display:inline-flex;align-items:center}
+.qs-dialog .qs-fields input,#main #txnForm .qs-fields input{width:100%;min-width:0;background:var(--surface);color:var(--ink);margin-top:7px;border:1px solid var(--line);border-radius:10px;padding:10px;font:16px var(--sans);height:44px}
+.qs-heading{margin:20px 0 0}
+.qs-heading h1{font:clamp(31px,5vw,48px)/1.08 var(--serif);letter-spacing:-.035em;margin:0}
+.qs-heading a.btn{color:var(--bg);padding-inline:14px}
+.qs-period{min-height:54px}
+.qs-period>a{padding:12px 0}
+.qs-total{border-radius:18px;background:var(--faint);position:relative;padding:26px;isolation:isolate}
+.qs-total svg{position:absolute;width:min(30%,145px);right:4%;top:14px;z-index:-1}
+.qs-total .eyebrow,.qs-sum{max-width:65%;color:var(--accent)}
+.qs-sum{font:clamp(38px,7vw,62px)/1.15 var(--serif);letter-spacing:-.04em;color:var(--ink);margin:8px 0}
+.qs-bar{height:9px;border-radius:8px;overflow:hidden;background:var(--accent)}
+.qs-bar i{display:block;background:var(--ink);height:100%;border-right:2px solid var(--faint)}
+.qs-values,.qs-progress{font:14px var(--sans);margin-top:10px}
+.qs-values b{font-weight:600}
+.qs-progress{border-top:1px dashed var(--line);margin-top:18px;padding-top:15px;color:var(--green);line-height:1.5}
+.qs-help{margin:18px 0 24px}
+.qs-receipt{padding:18px 20px 10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;margin:14px 0}
+.qs-line{font:14px var(--sans);gap:6px}
+.qs-line:first-child{font:12px var(--mono);color:var(--muted)}
+.qs-line strong{color:var(--accent);background:var(--accent-soft);padding:4px 8px;border-radius:6px;font-weight:500}
+.qs-line b{color:var(--green);font-weight:600}
+.qs-receipt h3{font:25px var(--serif);margin:10px 0}
+.qs-receipt .qs-actions{border-top:1px dashed var(--line);margin-top:15px;padding-top:6px}
+.qs-mark:before{content:'○';margin-right:7px}
+.qs-mark[aria-pressed=true]{color:var(--green)}
+.qs-mark[aria-pressed=true]:before{content:none}
+@media(max-width:980px){
+ .qs-book{margin-top:20px}
+ .qs-total{padding:20px 16px}
+ .qs-total p{margin-top:12px}
+ .qs-link{margin-bottom:12px;padding:10px 0}
+ .qs-link span{font-size:18px}
+ .qs-link b{font-size:13px}
+ .qs-price{min-height:38px}
+ .qs-heading .btn{font-size:13px}
+ .qs-period .month-switch{margin-right:auto}
+ .qs-receipt{padding:14px 15px 6px}
+}
+@media(max-width:540px){
+ .qs-fields:not([hidden]){grid-template-columns:minmax(0,1fr);gap:12px}
+ .qs-dialog{padding:20px}
+ .qs-progress,.qs-values{font-size:13px}
+ #main .qs-heading h1{font-size:clamp(28px,8vw,36px)}
+}

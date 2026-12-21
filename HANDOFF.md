@@ -6,6 +6,12 @@ Paste this paragraph into the next chat and attach the next screen’s reference
 
 > Continue [Gentle Summer](https://github.com/mattaparthikp/gentle-summer) from the latest main branch. Read HANDOFF.md, README.md and the relevant screen reports, then check the current code and Git status. We finished Watchlist, screen 5 of 25. Implement the screen I name from the attached reference photos. Check line coverage and ask for missing ranges while continuing any independent work. Preserve the current design, existing data, Today customizations and App savings. Use isolated browser tests, check mobile and desktop layouts, and document gaps. Follow my instructions for committing or publishing. Tell me which version you actually verified.
 
+## Quiet savings
+
+- The Money route supports `#/money/savings`, `#/money/YYYY-MM/savings`, `#/money/all/savings` and `#/money/YYYY-MM/deal` for expanded entry. Keep these when rebuilding the finance screens.
+- In `app.js`, expense transactions can carry `deal: {usual, method, aside}`. Use the amount actually paid for bookkeeping. Compute differences in hundredths using `priceGap`. The boolean aside records a manual action and creates no transfer. No migration or additional storage key is needed. Avoid summing these figures with App savings.
+- The presentation is in `finance.css`. Run `node build-public.mjs` then `node verify-mobile.mjs` to check offline creation, editing, invalid prices, set-aside state, rollback, undo, month filtering and totals.
+
 ## Mobile and offline release
 
 - At 980px and below, mobile.css and mobile.js provide a dock, a More dialog using the existing navigation and a single-pane note editor. Check touch controls, date entry and safe areas when adding screens.

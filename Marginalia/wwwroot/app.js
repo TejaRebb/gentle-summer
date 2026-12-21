@@ -1103,7 +1103,7 @@ function bindEditor(n,book,rerender) {
 
 function mount(fn){
  main.innerHTML='<div class="fade">'+fn()+'</div>';
- const txn=$('form[data-add=transactions]');if(txn)txn.id='txnForm';
+ const txn=$('form[data-add=transactions]');if(txn){txn.id='txnForm';bindPrices(txn)}
 }
 const viewTravel=()=>travelScreen();
 const viewAccounts=()=>mount(financeView),viewMoney=viewAccounts,viewAssets=viewAccounts,viewSubs=viewAccounts,viewCoupons=viewAccounts,viewPlate=viewAccounts;
@@ -1152,8 +1152,11 @@ function addEntry(k,x,id){
  case 'transactions':{
   if(!x.due)return toast('Choose a date.');
   if(!Number.isFinite(x.amount)||x.amount<=0)return toast('Enter an amount greater than zero.');
+  const compare=x.kind==='Expense'&&x.usual!==undefined;
+  if(compare&&!priceGap(x.amount,+x.usual))return toast('Check the usual price.');
   db.txns??=[];
   const t=addTxn({id:x.id,note:x.name,amount:x.amount,at:fromIso(x.due),cat:x.category,type:x.kind==='Expense'?'out':'in',accountId:x.accountId});
+  if(compare)t.deal={usual:+x.usual,method:x.method.trim(),aside:false};
   if(x.cinema&&t.type==='out'&&x.category.trim().toLowerCase()==='entertainment'){
    t.cinemaId=x.cinema;t.visitId=uid();window.cinemaSyncVisit(db,t);
   }break;
@@ -1186,9 +1189,12 @@ function addEntry(k,x,id){
      if(db.visits)db.visits=db.visits.filter(v=>v.tx!==x.id);
      return;
    }
-   if(x.due.slice(0,7)!==(arg||today().slice(0,7)))location.hash='#/money/'+x.due.slice(0,7);
+   const gap=x.kind==='Expense'&&priceGap(x.amount,+x.usual);
+   if(sub==='deal')location.hash='#/money/'+x.due.slice(0,7)+(gap?'/savings':'');
+   else if(x.due.slice(0,7)!==(arg||today().slice(0,7)))location.hash='#/money/'+x.due.slice(0,7);
    else render();
-   toast('Transaction added',x.name+' · '+money(x.amount,Number.isInteger(x.amount)?0:2));
+   if(gap)toast('Transaction added',cash(x.amount)+' paid · '+cash(gap.diff/100)+' saved');
+   else toast('Transaction added',x.name+' · '+cash(x.amount));
    return;
  }
  render();if(stored!==false)toast('Added.');
@@ -2028,18 +2034,161 @@ function travel(){const [,arg,sub]=bindRoute();
 }
 const amount=field('amount','Amount ₹','number'),nameField=field('name','Name');
 const sum=items=>items.reduce((total,x)=>total+Number(x.amount),0);
-function ledger(){const [,arg]=bindRoute();
+// Quiet savings live on the expense. Only the amount paid enters account balances.
+const cash=n=>money(n,Number.isInteger(n)?0:2);
+const units=n=>Math.round(n*100);
+function priceGap(paid,usual){
+ const p=units(paid),u=units(usual);
+ if(!Number.isSafeInteger(p)||!Number.isSafeInteger(u)||p<=0||u<=p)return null;
+ const diff=u-p;
+ return {diff,percent:Math.round(diff/u*1000)/10};
+}
+function priceFields(deal){
+ return `<div class="qs-fields">
+   <label>Usual price (${esc(cur())})<input type="number" name="usual" min="0.01" step="0.01" required inputmode="decimal" value="${esc(deal?.usual??'')}"></label>
+   <label>How you saved <em>optional</em><input type="text" name="method" maxlength="100" placeholder="Coupon, sale, points…" value="${esc(deal?.method||'')}"></label>
+   <output aria-live="polite"></output>
+ </div>`;
+}
+function bindPrices(form,expense){
+ const {usual,amount,kind}=form.elements;
+ const box=form.querySelector('.qs-fields'),output=box.querySelector('output');
+ const toggle=form.querySelector('.qs-toggle');
+ function update(){
+   const active=!!expense||kind.value==='Expense';
+   if(kind)amount.parentNode.firstChild.textContent=(active?'Paid':'Received')+' ('+cur()+')';
+   if(toggle)toggle.hidden=!active;
+   const enabled=active&&(!toggle||toggle.getAttribute('aria-expanded')==='true');
+   box.hidden=!enabled;
+   usual.disabled=form.elements.method.disabled=!enabled;
+   if(!enabled)return;
+   const paid=expense?expense.amount:+amount.value;
+   const gap=priceGap(paid,+usual.value);
+   const error=usual.value&&paid>0&&!gap?'Usual price must be higher than the amount paid.':'';
+   usual.setCustomValidity(error);
+   output.classList.toggle('invalid',!!error);
+   output.textContent=error||(gap?`You save ${cash(gap.diff/100)} · ${gap.percent}% off`:'Enter what you paid and the usual price to see your savings.');
+ }
+ if(toggle)toggle.onclick=()=>{
+   toggle.setAttribute('aria-expanded',toggle.getAttribute('aria-expanded')!=='true');
+   update();
+   if(!box.hidden)usual.focus();
+ };
+ form.addEventListener('input',update);
+ form.addEventListener('change',update);
+ update();
+}
+function changeDeal(t,next){
+ const previous=t.deal;
+ if(next)t.deal=next;else delete t.deal;
+ if(save()===false){
+   if(previous)t.deal=previous;else delete t.deal;
+   return false;
+ }
+ return true;
+}
+function editDeal(t){
+ const dialog=document.createElement('dialog');
+ dialog.className='qs-dialog';
+ dialog.setAttribute('aria-labelledby','qsEditTitle');
+ dialog.innerHTML=`<form>
+   <div class="eyebrow">Quiet savings</div>
+   <h2 id="qsEditTitle">${esc(t.note??t.name)}</h2>
+   <p>Paid ${cash(+t.amount)} · This expense is already in your ledger.</p>
+   ${priceFields(t.deal)}
+   ${t.deal?.aside?'<p>Changing the price clears the set-aside mark.</p>':''}
+   <div class="qs-actions"><button type="button" class="btn outline">Cancel</button><button class="btn">Save comparison</button></div>
+   ${t.deal?'<button class="qs-clear" type="button">Remove comparison only</button>':''}
+   <p role="alert" hidden>Couldn’t save. Check your device storage and try again.</p>
+ </form>`;
+ document.body.append(dialog);
+ const form=dialog.querySelector('form');
+ bindPrices(form,t);
+ function finish(next){
+   if(!changeDeal(t,next)){form.querySelector('[role=alert]').hidden=false;return}
+   dialog.close();
+   // Keep any unfinished ledger entry when editing an earlier receipt.
+   const formInProgress=$('#txnForm');
+   render();
+   if(formInProgress&&$('#txnForm'))$('#txnForm').replaceWith(formInProgress);
+ }
+ form.querySelector('.outline').onclick=()=>dialog.close();
+ if(t.deal)form.querySelector('.qs-clear').onclick=()=>finish(null);
+ form.onsubmit=e=>{
+   e.preventDefault();
+   const usual=+form.elements.usual.value;
+   if(!priceGap(t.amount,usual))return;
+   finish({usual,method:form.elements.method.value.trim(),aside:t.deal?.usual===usual&&!!t.deal.aside});
+ };
+ dialog.onclose=()=>dialog.remove();
+ dialog.showModal();
+ form.elements.usual.focus();
+}
+function quietSavings(rows,month,months){
+ const all=month==='all';
+ const current=all?today().slice(0,7):month;
+ const total=rows.reduce((s,x)=>s+x.gap.diff,0);
+ const paid=rows.reduce((s,x)=>s+units(x.amount),0);
+ const aside=rows.reduce((s,x)=>s+(x.deal.aside?x.gap.diff:0),0);
+ const usual=total+paid;
+ const pct=usual?Math.round(total/usual*1000)/10:0;
+ const period=all?'All time':monthName(fromIso(month+'-01'));
+ return `<section class="qs-book">
+  <a href="#/money/${current}" class="qs-back">← The ledger</a>
+  <div class="qs-heading"><h1>Quiet savings.</h1><a class="btn" href="#/money/${current}/deal">+ Add purchase</a></div>
+  <p class="qs-sub">The difference between the usual price and what you actually paid.</p>
+  <div class="qs-period">${all?'':months}<a href="#/money/${all?current:'all'}/savings">${all?'By month':'All time'}</a></div>
+  <section class="qs-total">
+   <div class="eyebrow">Saved · ${period}</div>
+   <div class="qs-sum">${cash(total/100)}</div>
+   <svg viewBox="0 0 150 100" aria-hidden="true">
+    <circle cx="86" cy="44" r="34" fill="#ef9452"/>
+    <g stroke="currentColor" stroke-width="1.3" fill="var(--faint)">
+     <path d="M3 90Q52 67 148 90M16 94H134M109 86q8-27 29-40M117 69q-7-12 2-25 5 17-2 25M125 60q15-3 19-19-17 4-19 19M113 78q18 0 26-13-18-1-26 13"/>
+     ${[[64,6],[31,3],[91,2]].map(([x,n])=>Array.from({length:n},(_,i)=>`<g transform="translate(${x} ${84-i*8})"><path d="M-19-7v7a19 5 0 0 0 38 0v-7"/><ellipse cy="-7" rx="19" ry="5"/><path d="M8-1v4m4-5v4m3-5v4"/></g>`).join('')).join('')}
+     <path d="M19 17q6-1 9 6 2-8 10-9M7 29q5-1 7 4 1-5 7-6" fill="none"/>
+    </g>
+   </svg>
+   ${rows.length?`<p>${pct}% off across ${rows.length} purchase${rows.length===1?'':'s'}</p>
+    <div class="qs-bar"><i style="width:${paid/usual*100}%"></i></div>
+    <div class="qs-values"><span>Paid <b>${cash(paid/100)}</b></span><span>Usual <b>${cash(usual/100)}</b></span></div>
+    <div class="qs-progress">${cash(aside/100)} set aside · ${cash((total-aside)/100)} left to set aside</div>`:'<p>Add the usual price to an expense to start tracking.</p>'}
+  </section>
+  ${rows.length?`<p class="qs-help">Mark a saving when you’ve put the money away. This won’t move funds or change your account balance.</p>
+  ${rows.map(x=>`<article class="qs-receipt">
+    <div class="qs-line"><span>${esc([x.due,x.category].filter(Boolean).join(' · '))}</span><strong>${x.gap.percent}% off</strong></div>
+    <h3>${esc(x.name)}</h3>
+    <div class="qs-line"><span><s>${cash(x.deal.usual)}</s> → ${cash(+x.amount)} paid</span><b>${cash(x.gap.diff/100)} saved</b></div>
+    ${x.deal.method?`<p>${esc(x.deal.method)}</p>`:''}
+    <div class="qs-actions"><button class="qs-mark" aria-pressed="${!!x.deal.aside}" data-act="aside:${esc(x.id)}">${x.deal.aside?'✓ Set aside':'Mark as set aside'}</button>${button('compare:'+x.id,'Edit')}</div>
+  </article>`).join('')}`:`<p class="qs-help">Already logged a purchase? <a href="#/money/${current}">Open the ledger</a> and tap “Add usual price” under the expense.</p>`}
+ </section>`;
+}
+
+function ledger(){
+ const [,arg,mode]=bindRoute();
+ const savings=arg==='savings'||mode==='savings', expanded=mode==='deal';
+ const all=savings&&arg==='all';
  const month=/^\d{4}-(0[1-9]|1[012])$/.test(arg)?arg:today().slice(0,7);
  const shift=n=>{const d=new Date(month+'-01');d.setUTCMonth(d.getUTCMonth()+n);return 'money/'+d.toISOString().slice(0,7)};
- const tx=ledgerRows().filter(x=>x.due?.slice(0,7)===month).reverse().sort((a,b)=>b.due.localeCompare(a.due));
- const cash=n=>money(n,Number.isInteger(n)?0:2);
+ const tx=ledgerRows().filter(x=>all||x.due?.slice(0,7)===month).reverse().sort((a,b)=>b.due.localeCompare(a.due));
+ const wins=tx.filter(x=>x.kind==='Expense'&&x.deal).map(x=>({...x,gap:priceGap(x.amount,x.deal.usual)})).filter(x=>x.gap);
+ const suffix=savings?'/savings':'';
+ const months=`<div class="tabs month-switch"><a aria-label="Previous month" href="#/${shift(-1)}${suffix}">←</a><b>${monthName(fromIso(month+'-01'))}</b><a aria-label="Next month" href="#/${shift(1)}${suffix}">→</a>${savings?'':'<a href="#/money">This month</a>'}</div>`;
+ if(savings)return quietSavings(wins,all?'all':month,months);
+ const saved=wins.reduce((s,x)=>s+x.gap.diff,0);
+ const comparison=`<section class="qs-new">
+   <button type="button" class="qs-toggle" aria-expanded="${expanded}">Paid less? Track savings</button>
+   ${priceFields()}
+ </section>`;
  const income=sum(tx.filter(x=>x.kind==='Income')),spent=sum(tx.filter(x=>x.kind==='Expense'));
  const date=month===today().slice(0,7)?today():month+'-01';
  return title('This month','The ledger','Spent '+cash(spent)+' · Income '+cash(income)+' · Kept · '+(income?Math.round(100*(income-spent)/income):0)+'%')+
- `<div class="tabs month-switch"><a aria-label="Previous month" href="#/${shift(-1)}">←</a><b>${monthName(fromIso(month+'-01'))}</b><a aria-label="Next month" href="#/${shift(1)}">→</a><a href="#/money">This month</a></div>`+
- form('transactions',nameField+amount.replace('<input','<input required inputmode="decimal"')+field('kind','Type',['Expense','Income'])+field('category','Category')+'<label>Account<select name="accountId">'+window.mgAccOpts()+'</select></label>'+field('due','Date','date',date)+(db.cinemas.length?'<label hidden id="cinemaChoice">Cinema<select name="cinema"><option value="">None</option>'+db.cinemas.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select></label>':''),'Add transaction')+
+ months+
+ `<a class="qs-link" href="#/money/${month}/savings"><span>Quiet savings</span><b>${wins.length?cash(saved/100)+' saved':'View savings'} →</b></a>`+
+ form('transactions',nameField+amount.replace('<input','<input inputmode="decimal"')+field('kind','Type',['Expense','Income'])+field('category','Category')+'<label>Account<select name="accountId">'+window.mgAccOpts()+'</select></label>'+field('due','Date','date',date)+(db.cinemas.length?'<label hidden id="cinemaChoice">Cinema<select name="cinema"><option value="">None</option>'+db.cinemas.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select></label>':'')+comparison,'Add transaction')+
  '<section class="txn-list"><h2>Transactions.</h2>'+
- (tx.length?tx.map(x=>`<div class="row"><span><b>${esc(x.name)}</b><small>${esc([x.due,x.category].filter(Boolean).join(' · '))}</small></span><span class="txn-value"><b>${cash(+x.amount)}</b><small>${esc(x.kind)}</small></span>${button('remove:'+x.id,'Remove')}</div>`).join(''):'<p class="muted">No transactions this month.</p>')+'</section>'+
+ (tx.length?tx.map(x=>`<div class="row"><span><b>${esc(x.name)}</b><small>${esc([x.due,x.category].filter(Boolean).join(' · '))}</small>${x.kind==='Expense'&&x.amount>0?`<button type="button" class="qs-price" data-act="compare:${esc(x.id)}">${x.deal?cash(x.deal.usual)+' usual · '+cash((units(x.deal.usual)-units(x.amount))/100)+' saved':'＋ Add usual price'}</button>`:''}</span><span class="txn-value"><b>${cash(+x.amount)}</b><small>${esc(x.kind)}</small></span>${button('remove:'+x.id,'Remove')}</div>`).join(''):'<p class="muted">No transactions this month.</p>')+'</section>'+
  '<details class="envelope-panel"><summary>Budget envelopes</summary>'+form('budgets',field('name','Category')+amount+field('month','Month','month',month))+
  list(envelopes(month),x=>{const used=sum(tx.filter(t=>t.category===x.name&&t.kind==='Expense'));return row(x.name,ring(used,x.amount)+money(used)+' / '+money(x.amount))})+'</details>';
 }
@@ -2135,6 +2284,12 @@ page.onclick=e=>{
   if(db.watchlist.some(x=>x.rewatch&&x.title.toLowerCase()===w.title.toLowerCase()))return toast('Already queued',w.title);
   return queueWatch(w,true);
  case 'rate':{const rating=prompt('Rating out of 10');if(!rating||!(+rating>=0&&+rating<=10))return;w.rating=rating+'/10';break}
+ case 'compare':return editDeal(find('txns'));
+ case 'aside':{
+  const txn=find('txns');
+  if(txn?.deal&&changeDeal(txn,{...txn.deal,aside:!txn.deal.aside}))render();
+  return;
+ }
  case 'remove':{
   const txn=find('txns'),source=db;removeTxn(txn);
   toast('Removed',txn.note||txn.name,[{label:'Undo',fn:()=>{if(source===db){addTxn(txn);save();render()}}}]);break;
@@ -2191,6 +2346,7 @@ page.onclick=e=>{
   }
   let lastHash = location.hash;
   addEventListener('hashchange', () => {
+    $('.qs-dialog[open]')?.close();
     const p = lastHash.split('/'), n = location.hash.split('/'); lastHash = location.hash;
     const sameTrip = p[1] === 'travel' && n[1] === 'travel' && p[2] && p[2] === n[2];
     const y = scrollY; render(); scrollTo({ top: sameTrip ? y : 0 });
@@ -2293,6 +2449,7 @@ page.onclick=e=>{
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e' && /^#\/(notes|notebooks\/)/.test(location.hash)) {
       e.preventDefault(); previewMode = !previewMode; render(); return;
     }
+    if($('.qs-dialog[open]'))return;
     const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName);
     if (e.key === 'Escape' && typing) { document.activeElement.blur(); return; }
     if (typing || e.ctrlKey || e.metaKey || e.altKey || $('#helpDlg').open || !keysOn) return;
@@ -2321,10 +2478,10 @@ page.onclick=e=>{
     const next=today();
     if(next===displayDay)return;
     const form=$('#txnForm');
-    if(form && (form.elements.name.value||form.elements.amount.value||form.elements.category.value))return;
+    if(form && (form.elements.name.value||form.elements.amount.value||form.elements.category.value||form.elements.usual.value||form.elements.method.value))return;
     if($('#quickInput')?.value||$('#qDate')?.value||$('#qTime')?.value)return;
     displayDay=next;
-    if(['#/today','#/money'].includes(location.hash))render();
+    if(['#/today','#/money','#/money/savings'].includes(location.hash)&&!$('.qs-dialog[open]'))render();
   };
   addEventListener('pageshow',resumeDay);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeDay()});
