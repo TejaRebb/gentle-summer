@@ -132,3 +132,76 @@
 
 .daybook .write:focus-within ~ .syntax { max-height: 40px; opacity: 1; margin: 6px 0 4px; }
 .daybook .mg { justify-content: flex-start; }
+
+/* Today — keep the shared ledger and the dayline independent. */
+#todayTasks { margin-top: 24px; container-type: inline-size; }
+#todayTasks .day-icon { width: 20px; height: 20px; flex: none; pointer-events: none; }
+#todayTasks .write {
+  display: grid; grid-template-columns: 24px minmax(0,1fr) auto auto; gap: 10px;
+  padding: 10px 12px 10px 18px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: 0 3px 0 var(--faint); transition: border-color .2s, box-shadow .2s;
+}
+#todayTasks .write:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+#todayTasks .write .ln-time { display: flex; color: var(--accent); }
+#todayTasks #quickInput { font: 18px/1.3 var(--serif); padding-block: 8px; }
+#todayTasks .w-when { gap: 4px; padding: 0; grid-column: auto; }
+#todayTasks .w-f { border: none; padding: 0 8px; height: 34px; border-radius: 7px; }
+#todayTasks .w-f .pk-btn { flex-direction: row-reverse; font: 13px var(--sans); white-space: nowrap; gap: 7px; }
+#todayTasks .w-f .pk-btn.is-ph { color: var(--muted); }
+#todayTasks .w-f:has(.pk-btn:not(.is-ph)) { background: var(--faint); }
+#todayTasks [hidden], #todayTasks .parse:empty { display: none; }
+#todayTasks .day-add { border: 0; background: var(--ink); color: var(--bg); width: 38px; height: 38px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; transition: background .2s; }
+#todayTasks .day-add:hover, #todayTasks .write:has(#quickInput:not(:placeholder-shown)) .day-add { background: var(--accent); }
+#todayTasks .parse, #todayTasks .syntax { padding: 0 4px; }
+#todayTasks .syntax { transition-delay: 160ms; }
+#todayTasks .write:focus-within ~ .syntax { transition-delay: 0s; max-height: 12em; margin-top: 12px; text-wrap: pretty; }
+#todayTasks .chap { border: 0; padding: 0; margin: 28px 0 8px; align-items: center; gap: 11px; }
+#todayTasks .chap b { display: flex; color: var(--muted); }
+#todayTasks .chap.sun b, #todayTasks .chap.late b { color: var(--accent); }
+#todayTasks .chap h2 { margin: 0; font: 23px/1.2 var(--serif); letter-spacing: -.025em; overflow-wrap: anywhere; }
+#todayTasks .chap::after { content: ""; flex: 1; height: 1px; background: var(--line); min-width: 8px; margin-left: 5px; }
+#todayTasks .chap em { order: 1; font: italic 14px var(--serif); overflow-wrap: anywhere; max-width: 38%; }
+#todayTasks .chap em:empty { display: none; }
+#todayTasks .chap .lbl { font: 13px var(--sans); letter-spacing: 0; text-transform: none; background: var(--faint); border-radius: 20px; padding: 6px 12px; overflow-wrap: anywhere; max-width: 100%; }
+#todayTasks .task.line { grid-template-columns: 22px minmax(0,1fr) auto 128px; column-gap: 11px; row-gap: 0; padding: 9px 4px; }
+#todayTasks .task.line:last-child { border: 0; }
+#todayTasks .task.line .check { grid-area: 1/1; width: 19px; height: 19px; justify-self: center; border-color: var(--muted); }
+#todayTasks .task.line .check:hover { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+#todayTasks .task.line .check:checked { border-color: var(--green); background: var(--green); }
+#todayTasks .ln-body { grid-area: 1/2; gap: 4px 10px; }
+#todayTasks .t-text { font: 16px/1.45 var(--sans); letter-spacing: -.01em; }
+#todayTasks .ln-tags { font: 13px var(--sans); }
+#todayTasks .task .ln-time { grid-area: 1/3; font: 13px var(--sans); font-variant-numeric: tabular-nums; }
+#todayTasks .ln-margin { grid-area: 2/2/3/-1; text-align: left; gap: 5px 14px; flex-flow: row wrap; }
+#todayTasks .ln-margin:empty { display: none; }
+#todayTasks .mg { font-size: 13px; max-width: 100%; }
+#todayTasks .t-actions { grid-area: 1/4; opacity: 1; flex-direction: row; gap: 0; }
+#todayTasks .t-actions .lbl { display: grid; place-items: center; min-width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; font: 12px var(--sans); text-transform: none; letter-spacing: 0; }
+#todayTasks .t-actions .lbl:hover, #todayTasks .t-actions .lbl:focus-visible { background: var(--faint); }
+#todayTasks .t-actions .day-icon { width: 16px; height: 16px; }
+#todayTasks .task.line > .t-drawer { grid-column: 1/-1; }
+#todayTasks .blank { display: flex; align-items: center; justify-content: space-between; background: var(--faint); border-radius: 14px; padding: 16px 2% 16px 5%; margin-top: 18px; font: 15px/1.5 var(--sans); }
+#todayTasks .blank h3 { color: var(--ink); margin: 0; font: 27px/1.15 var(--serif); letter-spacing: -.025em; }
+#todayTasks .blank p { margin: 7px 0 17px; }
+#todayTasks .day-plan { display: inline-flex; align-items: center; gap: 6px; border: 0; padding: 5px 0; background: none; font: 500 14px var(--sans); color: var(--accent); cursor: pointer; }
+#todayTasks .day-plan:hover { text-decoration: underline; text-underline-offset: 4px; }
+#todayTasks .day-plan .day-icon { width: 16px; }
+.summer-hills { width: 55%; color: var(--ink); --bg: var(--faint); }
+.daybook .day-quote { margin: 48px auto 22px; max-width: 500px; text-wrap: balance; }
+.day-quote blockquote { margin: 0; font: italic 18px/1.45 var(--serif); }
+.daybook .day-quote span { margin-top: 12px; display: inline-flex; align-items: center; gap: 10px; font: 12px var(--sans); }
+.day-quote span::before, .day-quote span::after { content: ""; width: 22px; height: 1px; background: var(--line); }
+@container (max-width: 610px) {
+  #todayTasks .write { grid-template-columns: 20px minmax(0,1fr) 38px; padding: 9px 12px; gap: 6px 9px; }
+  #todayTasks .w-when { grid-area: 2/1/3/-1; border-top: 1px solid var(--faint); padding-top: 5px; }
+  #todayTasks .task.line { grid-template-columns: 20px minmax(0,1fr) auto; padding: 12px 0 6px; gap: 5px 9px; }
+  #todayTasks .t-actions { grid-area: 3/2/4/-1; justify-content: start; gap: 6px; margin-left: -6px; }
+  #todayTasks .t-actions .lbl { width: 36px; height: 36px; }
+  #todayTasks .task.line > .t-drawer { grid-template-columns: minmax(0,1fr); }
+  #todayTasks .chap h2 { font-size: 21px; }
+  #todayTasks .chap { margin-top: 26px; gap: 8px; }
+  #todayTasks .blank { flex-direction: column-reverse; text-align: center; padding: 16px; }
+  #todayTasks .blank h3 { font-size: 24px; }
+  #todayTasks .blank p { margin-bottom: 8px; }
+  .summer-hills { width: min(100%, 310px); margin-bottom: 12px; }
+}

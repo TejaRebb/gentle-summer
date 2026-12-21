@@ -479,15 +479,17 @@ function viewTasks(filter='all',arg=''){
   bindTaskList($('#taskList'));
 }
 
-const writeLine = ph => `<div class="write"><span class="ln-time">new</span><span class="w-dot"></span><input type="text"
-  id="quickInput" placeholder="${ph}" autocomplete="off">
+const writeLine = (ph, onDay = false) => `<div class="write"><span class="ln-time">${onDay ? dayIcon('pen') : 'new'}</span><span class="w-dot"></span><input type="text"
+  id="quickInput" aria-label="New task" placeholder="${ph}" autocomplete="off">
     <span class="w-when">
       <label class="w-f"><input type="date" id="qDate"></label>
       <label class="w-f"><input type="time" id="qTime"></label>
-      <button type="button" class="w-clr" id="qClr" title="Clear" hidden>×</button></span></div>
+      <button type="button" class="w-clr" id="qClr" title="Clear" hidden>×</button></span>
+    ${onDay ? `<button class="day-add" type="button" title="Add task" aria-label="Add task">${dayIcon('add')}</button>` : ''}</div>
     <div class="parse" id="parsePreview"></div>`;
 function bindQuickAdd(){
   const input=$('#quickInput'), prev=$('#parsePreview'), qd=$('#qDate'), qt=$('#qTime'), clear=$('#qClr');
+  const add=$('#todayTasks .day-add');
   const withFields=p=>{
     if(!qd.value&&!qt.value)return p;
     let d=qd.value?new Date(qd.value+'T00:00'):startOfDay(p.due||new Date());
@@ -501,7 +503,7 @@ function bindQuickAdd(){
     if(!input.value.trim()){prev.innerHTML='';return}
     const p=withFields(parseQuick(input.value));
     prev.innerHTML=`<span class="muted">→</span> <strong>${esc(p.text||'…')}</strong>`+
-      (p.due?`<span class="pill p-due remind">${esc(fmtWhen(p.due))}</span>`:'<span class="pill p-tag">no date</span>')+
+      (p.due?`<span class="pill p-due remind">${esc(fmtWhen(p.due))}</span>`:`<span class="pill p-tag">${add && !p.who ? 'No date · saves to Tasks' : 'no date'}</span>`)+
       (p.pri>1?`<span class="pill p-pri${p.pri}">${p.pri===3?'High':'Medium'}</span>`:'')+
       (p.who?`<span class="pill p-who">${avatar(p.who)}waiting on ${esc(p.who)}</span>`:'')+
       (p.repeat?`<span class="pill p-tag">↻ ${REPEATS[p.repeat]}</span>`:'')+
@@ -514,14 +516,16 @@ function bindQuickAdd(){
     for(const el of [qd,qt]){el.value='';el.dispatchEvent(new Event('change',{bubbles:true}))}
     sync();input.focus();
   };
-  input.onkeydown=e=>{
-    if(e.key!=='Enter'||e.isComposing||!input.value.trim())return;
+  const submitLine=(keepTyping)=>{
+    if(!input.value.trim())return input.focus();
     const p=withFields(parseQuick(input.value));
     if(!p.text)return toast('Hmm','A task needs words, not just vibes.');
     db.tasks.push(makeTask(p));
-    save();render();$('#quickInput')?.focus();
+    save();render();if(keepTyping)$('#quickInput')?.focus();
     toast('Added',p.due?`${p.text} · ${fmtWhen(p.due)}`:p.text);
   };
+  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)submitLine()};
+  if(add)add.onclick=()=>submitLine(false);
 }
 
 function lineTime(t){
@@ -546,7 +550,8 @@ function marginNotes(t){
   if(bits.length)m.push(`<span class="mg">${bits.join(' · ')}</span>`);
   return m.join('');
 }
-function taskRow(t){
+function taskRow(t, mode){
+  const onDay = mode === "day";
   const open=openTask===t.id;
   const tags=t.tags.map(g=>`<a href="#/tasks/tag/${encodeURIComponent(g)}">#${esc(g)}</a>`);
   if(t.noteId&&db.notes.some(n=>n.id===t.noteId))tags.push(`<a href="#/notes/${encodeURIComponent(t.noteId)}">↗ from a note</a>`);
@@ -559,10 +564,10 @@ function taskRow(t){
     </div>
     <aside class="ln-margin">${marginNotes(t)}</aside>
     <div class="t-actions">
-      ${t.due?`<button class="lbl ${t.remind?'on':''}" data-act="bell" title="Toggle reminder">${t.remind?'bell on':'bell'}</button>`:''}
+      ${t.due?`<button class="lbl ${t.remind?'on':''}" data-act="bell" title="Toggle reminder" aria-pressed="${!!t.remind}">${onDay?dayIcon('bell'):t.remind?'bell on':'bell'}</button>`:''}
       ${t.due&&!t.done?'<button class="lbl" data-act="snooze" title="Snooze 1 hour">+1h</button>':''}
-      <button class="lbl ${open?'on':''}" data-act="open" title="Edit details">${open?'close':'edit'}</button>
-      <button class="lbl danger" data-act="del" title="Delete">×</button>
+      <button class="lbl ${open?'on':''}" data-act="open" title="${open?'Close details':'Edit details'}">${onDay?dayIcon(open?'close':'pen'):open?'close':'edit'}</button>
+      <button class="lbl danger" data-act="del" title="Delete">${onDay?dayIcon('del'):'×'}</button>
     </div>${open?taskDrawer(t):''}</div>`;
 }
 
@@ -739,6 +744,72 @@ function bindTaskList(root){
     save();render();
   };
 }
+// Small pen drawings for the daybook. Colour follows the current paper and ink.
+function dayIcon(name) {
+  const paths = {
+    pen:'M4 20l4.5-1L21 6.5 17.5 3 5 15.5 4 20Zm1-4.5L8.5 19M15 5.5 18.5 9M12 21h9',
+    sun:'M7 12a5 5 0 1 0 10 0 5 5 0 1 0-10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2.3 2.3m11.4 11.4L20 20M4 20l2.3-2.3M17.7 6.3 20 4',
+    late:'M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v5l3 2',
+    blk:'M8 6v12M16 6v12',
+    soon:'M3 18h18M2 14h20M6 14a6 6 0 0 1 12 0M12 2v3M4 5l2 2m12 0 2-2',
+    add:'M5 12h14M12 5l7 7-7 7',
+    bell:'M5 16c2-3 1-5 2-8a5 5 0 0 1 10 0c1 3 0 5 2 8H5m5 3q2 3 4 0',
+    del:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+    close:'M6 6l12 12M18 6 6 18'
+  };
+  return `<svg class="day-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
+}
+
+function summerHills() {
+  // Etched fields, cypresses and a little path back up to the house.
+  const tree = (x,y,s) => `<g transform="translate(${x} ${y}) scale(${s})">
+    <path d="M0 0v-18" stroke="currentColor" stroke-width="1.6"/>
+    <path fill="currentColor" d="M0-7Q-9-6-6-27L-5-26Q-6-40 0-61Q5-53 5-34L6-36Q10-8 0-7"/>
+    <path d="M-3-16l2-6-3 2 3-8-2 2 2-11" stroke="var(--bg)" opacity=".55"/></g>`;
+  return `<svg viewBox="0 0 390 178" class="summer-hills" aria-hidden="true" fill="none" stroke-linecap="round">
+    <defs>
+      <pattern id="field-hatch" width="5" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(26)">
+        <path stroke="currentColor" opacity=".46" stroke-width=".8" d="M1 0v9"/></pattern>
+      <linearGradient id="hill-fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".16" stop-color="white"/><stop offset=".9" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+      <mask id="hill-mask"><rect width="390" height="178" fill="url(#hill-fade)"/></mask>
+    </defs>
+    <g mask="url(#hill-mask)">
+      <circle cx="252" cy="62" r="34" fill="#eb9458"/>
+      <path d="M201 61h41m-18 4h28m14-17h48m-12-4h-29" stroke="var(--bg)" stroke-width="1.4"/>
+      <g stroke="currentColor">
+        <path d="M112 44q7 0 10 5 2-7 9-10m12-13q5 0 8 4 2-5 7-6m-5 29q4 0 6 3 2-5 7-6" stroke-width="1.5"/>
+        <path d="M0 114Q48 79 115 96T235 84Q305 59 390 103V130H0" fill="var(--bg)" stroke-opacity=".54"/>
+        <path d="M42 111q40-20 92-10m63-2q62-25 98-20m-42 8q45-11 85 1m-64 5q39-7 75 1" opacity=".38"/>
+        <path d="M14 126Q112 93 226 114Q290 90 395 92L390 142H0" fill="var(--bg)"/>
+      </g>
+      ${tree(75,113,.32)}${tree(84,112,.48)}${tree(94,110,.25)}${tree(287,110,.84)}${tree(305,107,1.2)}${tree(320,105,.65)}
+      <g stroke="currentColor" stroke-linejoin="round">
+        <path d="M162 108V86l15-14 16 14v22z" fill="var(--bg)"/>
+        <path d="M193 86h35v22h-35z" fill="url(#field-hatch)"/>
+        <path d="M207 74V65h5v14m-54 9 19-17h37l17 15h-38l-16-13z" fill="#cf693d"/>
+        <path fill="currentColor" d="M174 107V96q4-5 7 0v11m-6-19v-5h4v5m22 10v-7h4v7m9 0v-7h4v7"/>
+      </g>
+      ${tree(132,110,.75)}${tree(147,109,1.08)}${tree(238,109,.5)}
+      <g stroke="currentColor">
+        <path d="M0 136Q115 87 221 111T395 107V180H0" fill="var(--bg)"/>
+        <path d="M8 135Q94 99 175 107Q111 115 77 147Z" fill="url(#field-hatch)" stroke="none"/>
+        <path d="M197 109Q304 128 392 105M208 115Q299 137 373 115M242 127q72 16 137-8" opacity=".54"/>
+        <path d="M173 107C235 119 117 125 146 163M181 107C270 120 142 136 181 165" stroke-width="1.25"/>
+        <path d="M0 119Q81 125 136 159Q77 136 0 135M198 163Q280 124 393 126L386 137Q310 130 198 163" fill="url(#field-hatch)"/>
+        <path d="M56 142q34 1 63 15m119 1q52-17 91-15M92 125l-3-8m4 7 4-6m194 29-3-9m6 8 4-6m-24 12 2-5" opacity=".75"/>
+      </g>
+    </g></svg>`;
+}
+
+function dayChapter(label, rows, kind, aside, extra = '') {
+  const person = kind === 'who';
+  const mark = person ? avatar(label) : dayIcon(kind);
+  return `<section class="day-chapter">
+    <div class="chap ${kind}"><b>${mark}</b><h2>${person?'Waiting on ':''}${esc(label)}</h2><em>${aside}</em></div>
+    ${rows.map(t => taskRow(t, "day")).join('')}${extra}
+  </section>`;
+}
+
 function viewToday() {
   const sod = startOfDay().getTime();
   const open = db.tasks.filter(t => !t.done);
@@ -770,19 +841,37 @@ function viewToday() {
     </header>
     ${dayLine(onLine)}
     <div id="todayTasks" class="page-lines">
-      ${writeLine('Write a line… e.g. “Call Justas 3pm @Justas”')}
+      ${writeLine('Add a task…', true)}
       ${syntaxHint}
-      ${over.length ? chap('§', 'Carried over', plural(over.length, 'line'), 'late') + over.map(taskRow).join('') : ''}
-      ${chap('§', 'Today', today.length ? plural(today.length, 'line') : 'nothing pressing')}
-      ${today.map(taskRow).join('')}
-      ${doneList.map(taskRow).join('')}
-      ${!today.length && !doneList.length ? `<p class="blank">The page is blank. Write something in, or enjoy the quiet.</p>` : ''}
-      ${Object.entries(byWho).map(([p, ts]) => chap(avatar(p), esc(p), `<button class="lbl" data-nudge="${esc(p)}">nudge ${esc(p)}</button>`, 'who') + ts.map(taskRow).join('')).join('')}
-      ${blocked.length ? chap('⛓', 'Blocked', 'waiting on other lines', 'blk') + blocked.map(taskRow).join('') : ''}
-      ${soon.length ? chap('→', 'Later this week', plural(soon.length, 'line'), 'soon') + soon.map(taskRow).join('') : ''}
+      ${over.length ? dayChapter('Carried over',over,'late',plural(over.length,'line')) : ''}
+      ${dayChapter('Today',[...today,...doneList],'sun',
+        today.length ? plural(today.length,'line') : doneList.length ? plural(doneList.length,'line')+' done' : '',
+        !today.length && (!doneList.length || !over.length) ? `<div class="blank">
+          <div><h3>${doneList.length ? 'That’s a wrap.' : 'Room to breathe.'}</h3>
+          <p>${doneList.length ? 'All of today’s lines are crossed off.' : over.length || onLine.length ? 'Nothing else on the schedule.' : 'Nothing scheduled for today.'}</p>
+          <button type="button" class="day-plan">Plan a task ${dayIcon('add')}</button></div>
+          ${summerHills()}</div>` : '')}
+      ${Object.entries(byWho).map(([p,ts]) => dayChapter(p,ts,'who',`<button class="lbl" data-nudge="${esc(p)}">Nudge ${esc(p)}</button>`)).join('')}
+      ${blocked.length ? dayChapter('Blocked',blocked,'blk',plural(blocked.length,'line')) : ''}
+      ${soon.length ? dayChapter('Later this week',soon,'soon',plural(soon.length,'line')) : ''}
     </div>
-    <footer class="colophon">“${esc(q)}” <span>— ${esc(who)}</span></footer>
+    <footer class="colophon day-quote"><blockquote>“${esc(q)}”</blockquote><span>${esc(who)}</span></footer>
   </div>`;
+  const plan = $('.day-plan');
+  if(plan) plan.onclick=()=>{
+    const input=$('#quickInput');
+    if(!input.value.trim() && !$('#qDate').value && !$('#qTime').value){
+      const d=new Date();
+      if(d.getHours()===23) d.setMinutes(59,0,0);
+      else d.setHours(d.getHours()+1,0,0,0);
+      const [date,time]=toLocalInput(d).split('T');
+      for(const [id,value] of [['#qDate',date],['#qTime',time]]){
+        $(id).value=value;
+        $(id).dispatchEvent(new Event('change',{bubbles:true}));
+      }
+    }
+    input.focus();
+  };
   bindQuickAdd();
   bindTaskList($('#todayTasks'));
   for(const dot of $$('.dl-t'))dot.setAttribute('aria-label',dot.dataset.tip);
@@ -1733,5 +1822,5 @@ page.onclick=e=>{
   render();
   checkReminders();
   setInterval(checkReminders, 15000);
-  setInterval(() => { if (location.hash.startsWith('#/today')) { /* refresh relative times without stealing focus */ if (!/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) render(); } }, 60000);
+  setInterval(() => { if (location.hash.startsWith('#/today')) { /* refresh relative times without stealing focus */ if (!/INPUT|TEXTAREA/.test(document.activeElement?.tagName) && !$('#quickInput')?.value && !$('#qDate')?.value && !$('#qTime')?.value) render(); } }, 60000);
 })();

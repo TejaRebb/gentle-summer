@@ -55,6 +55,7 @@ try{
  await p.waitForTimeout(400)
  for(const width of [1320,761,760,720,375,320]){
   await p.setViewportSize({width,height:1000})
+  assert(await p.locator('#quickInput').evaluate(el=>el.clientWidth>140), 'Task input width at '+width)
   assert(await p.locator('.dl-now i').evaluate(el=>el.offsetHeight<18))
   assert.equal(await p.locator('.db-num').isVisible(),width>760)
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),String(width))
@@ -86,6 +87,24 @@ try{
  db.tasks=[line('x','Late yesterday',-24)]
  await p.goto(base+'/#/today');await p.reload();await p.waitForSelector('.blank')
  assert.equal(await p.locator('.chap.late').count(),1)
+ db.tasks=[]
+ await p.reload()
+ await p.waitForSelector('.day-plan')
+ for(const width of [1320,375]){
+  await p.setViewportSize({width,height:920})
+  await p.waitForTimeout(350)
+  if(process.env.DAY_PREVIEW)await p.locator('.daybook').screenshot({path:process.env.DAY_PREVIEW+'/empty'+width+'.png'})
+ }
+ await p.click('.day-plan')
+ assert(await p.locator('#quickInput').evaluate(el=>el===document.activeElement))
+ await p.fill('#quickInput','Fresh air')
+ await p.click('.day-add')
+ await p.waitForSelector('.task.line')
+ await p.waitForTimeout(300)
+ assert.equal(db.tasks.at(-1).due,noon+hour)
+ await p.click('.task .check')
+ await p.waitForSelector('.day-plan')
+ assert.match(await txt('.blank'),/That’s a wrap/)
  assert.deepEqual(errors,[])
  console.log('Daybook chapters, timeline, summary variants, quote, tally, clipboard, task edits, date/time entry and six viewport widths passed.')
 }finally{
