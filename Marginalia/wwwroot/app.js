@@ -479,17 +479,15 @@ function viewTasks(filter='all',arg=''){
   bindTaskList($('#taskList'));
 }
 
-const writeLine = (ph, onDay = false) => `<div class="write"><span class="ln-time">${onDay ? dayIcon('pen') : 'new'}</span><span class="w-dot"></span><input type="text"
+const writeLine = ph => `<div class="write"><span class="ln-time">new</span><span class="w-dot"></span><input type="text"
   id="quickInput" aria-label="New task" placeholder="${ph}" autocomplete="off">
     <span class="w-when">
       <label class="w-f"><input type="date" id="qDate"></label>
       <label class="w-f"><input type="time" id="qTime"></label>
-      <button type="button" class="w-clr" id="qClr" title="Clear" hidden>×</button></span>
-    ${onDay ? `<button class="day-add" type="button" title="Add task" aria-label="Add task">${dayIcon('add')}</button>` : ''}</div>
+      <button type="button" class="w-clr" id="qClr" title="Clear" hidden>×</button></span></div>
     <div class="parse" id="parsePreview"></div>`;
 function bindQuickAdd(){
   const input=$('#quickInput'), prev=$('#parsePreview'), qd=$('#qDate'), qt=$('#qTime'), clear=$('#qClr');
-  const add=$('#todayTasks .day-add');
   const withFields=p=>{
     if(!qd.value&&!qt.value)return p;
     let d=qd.value?new Date(qd.value+'T00:00'):startOfDay(p.due||new Date());
@@ -503,7 +501,7 @@ function bindQuickAdd(){
     if(!input.value.trim()){prev.innerHTML='';return}
     const p=withFields(parseQuick(input.value));
     prev.innerHTML=`<span class="muted">→</span> <strong>${esc(p.text||'…')}</strong>`+
-      (p.due?`<span class="pill p-due remind">${esc(fmtWhen(p.due))}</span>`:`<span class="pill p-tag">${add && !p.who ? 'No date · saves to Tasks' : 'no date'}</span>`)+
+      (p.due?`<span class="pill p-due remind">${esc(fmtWhen(p.due))}</span>`:`<span class="pill p-tag">${$('#todayTasks') && !p.who ? 'No date · saves to Tasks' : 'no date'}</span>`)+
       (p.pri>1?`<span class="pill p-pri${p.pri}">${p.pri===3?'High':'Medium'}</span>`:'')+
       (p.who?`<span class="pill p-who">${avatar(p.who)}waiting on ${esc(p.who)}</span>`:'')+
       (p.repeat?`<span class="pill p-tag">↻ ${REPEATS[p.repeat]}</span>`:'')+
@@ -516,16 +514,14 @@ function bindQuickAdd(){
     for(const el of [qd,qt]){el.value='';el.dispatchEvent(new Event('change',{bubbles:true}))}
     sync();input.focus();
   };
-  const submitLine=(keepTyping)=>{
-    if(!input.value.trim())return input.focus();
+  input.onkeydown=e=>{
+    if(e.key!=='Enter'||e.isComposing||!input.value.trim())return;
     const p=withFields(parseQuick(input.value));
     if(!p.text)return toast('Hmm','A task needs words, not just vibes.');
     db.tasks.push(makeTask(p));
-    save();render();if(keepTyping)$('#quickInput')?.focus();
+    save();render();$('#quickInput')?.focus();
     toast('Added',p.due?`${p.text} · ${fmtWhen(p.due)}`:p.text);
   };
-  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)submitLine()};
-  if(add)add.onclick=()=>submitLine(false);
 }
 
 function lineTime(t){
@@ -841,7 +837,7 @@ function viewToday() {
     </header>
     ${dayLine(onLine)}
     <div id="todayTasks" class="page-lines">
-      ${writeLine('Add a task…', true)}
+      ${writeLine(matchMedia('(max-width: 700px)').matches ? 'Write a line…' : 'Write a line… e.g. “Call Justas 3pm @Justas”')}
       ${syntaxHint}
       ${over.length ? dayChapter('Carried over',over,'late',plural(over.length,'line')) : ''}
       ${dayChapter('Today',[...today,...doneList],'sun',

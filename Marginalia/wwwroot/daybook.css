@@ -134,25 +134,9 @@
 .daybook .mg { justify-content: flex-start; }
 
 /* Today — keep the shared ledger and the dayline independent. */
-#todayTasks { margin-top: 24px; container-type: inline-size; }
+#todayTasks { container-type: inline-size; }
 #todayTasks .day-icon { width: 20px; height: 20px; flex: none; pointer-events: none; }
-#todayTasks .write {
-  display: grid; grid-template-columns: 24px minmax(0,1fr) auto auto; gap: 10px;
-  padding: 10px 12px 10px 18px; background: var(--surface); border: 1px solid var(--line);
-  border-radius: 14px; box-shadow: 0 3px 0 var(--faint); transition: border-color .2s, box-shadow .2s;
-}
-#todayTasks .write:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-#todayTasks .write .ln-time { display: flex; color: var(--accent); }
-#todayTasks #quickInput { font: 18px/1.3 var(--serif); padding-block: 8px; }
-#todayTasks .w-when { gap: 4px; padding: 0; grid-column: auto; }
-#todayTasks .w-f { border: none; padding: 0 8px; height: 34px; border-radius: 7px; }
-#todayTasks .w-f .pk-btn { flex-direction: row-reverse; font: 13px var(--sans); white-space: nowrap; gap: 7px; }
-#todayTasks .w-f .pk-btn.is-ph { color: var(--muted); }
-#todayTasks .w-f:has(.pk-btn:not(.is-ph)) { background: var(--faint); }
 #todayTasks [hidden], #todayTasks .parse:empty { display: none; }
-#todayTasks .day-add { border: 0; background: var(--ink); color: var(--bg); width: 38px; height: 38px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; transition: background .2s; }
-#todayTasks .day-add:hover, #todayTasks .write:has(#quickInput:not(:placeholder-shown)) .day-add { background: var(--accent); }
-#todayTasks .parse, #todayTasks .syntax { padding: 0 4px; }
 #todayTasks .syntax { transition-delay: 160ms; }
 #todayTasks .write:focus-within ~ .syntax { transition-delay: 0s; max-height: 12em; margin-top: 12px; text-wrap: pretty; }
 #todayTasks .chap { border: 0; padding: 0; margin: 28px 0 8px; align-items: center; gap: 11px; }
@@ -192,8 +176,6 @@
 .daybook .day-quote span { margin-top: 12px; display: inline-flex; align-items: center; gap: 10px; font: 12px var(--sans); }
 .day-quote span::before, .day-quote span::after { content: ""; width: 22px; height: 1px; background: var(--line); }
 @container (max-width: 610px) {
-  #todayTasks .write { grid-template-columns: 20px minmax(0,1fr) 38px; padding: 9px 12px; gap: 6px 9px; }
-  #todayTasks .w-when { grid-area: 2/1/3/-1; border-top: 1px solid var(--faint); padding-top: 5px; }
   #todayTasks .task.line { grid-template-columns: 20px minmax(0,1fr) auto; padding: 12px 0 6px; gap: 5px 9px; }
   #todayTasks .t-actions { grid-area: 3/2/4/-1; justify-content: start; gap: 6px; margin-left: -6px; }
   #todayTasks .t-actions .lbl { width: 36px; height: 36px; }
