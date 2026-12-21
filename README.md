@@ -18,7 +18,7 @@ Use `https://gentlesummer.com` consistently. The old GitHub Pages address, local
 
 ### What works and where to edit
 
-The first three screens in the planned 25-screen reconstruction are Today, Tasks and Notes with Notebooks. App savings is an additional feature. Several other routes are previews. A route rendering successfully does not mean its business rules are complete.
+The first four screens in the planned 25-screen reconstruction are Today, Tasks, Notes with Notebooks, and Calendar. App savings is an additional feature. Several other routes are previews. A route rendering successfully does not mean its business rules are complete.
 
 | Route | Current scope | Main files under `Marginalia/wwwroot` |
 | --- | --- | --- |
@@ -27,7 +27,8 @@ The first three screens in the planned 25-screen reconstruction are Today, Tasks
 | `#/notebooks`, `#/notes` | Notebook shelf, tags, search, pinning, Markdown, interactive checklists and task links | `app.js` → `viewNotebooks`, `viewNotes` and `bindEditor`, `notes.css` |
 | `#/referrals` | Account-specific credits, subscriptions, passes, purchases and app-wide coupons | `apps.js` → `viewReferrals`, `apps.css`, routing in `app.js` |
 | `#/apps/bus` and `#/apps/hotel` | Travel catalogue, offer links, copied codes and local edits | First part of `apps.js`. Keep this separate from the personal savings records. |
-| `#/calendar`, watch, watched and travel | Partial week, catalogue and map experiences | `app.js`. Temporary shared layout rules also live in `calendar.css`. |
+| [`#/calendar`](https://gentlesummer.com/#/calendar) | Monday–Sunday schedule, next five tasks, overlapping meetings, reminder pins and half-hour bookings | `app.js` → `viewCalendar`, `calendar.css` |
+| Watch, watched and travel | Partial catalogue and map experiences | `app.js` and related styles |
 | Cinemas, restaurants, grocery and vouchers | Partial entry and integration flows | Corresponding JS and CSS in the web root |
 | Accounts, money, subscriptions, assets, coupons and Plate | Finance previews. Automatic dues and full subscription rules remain incomplete. | `app.js` → `financeView`, `finance.css` and screen styles |
 | `#/vault` | Locked placeholder. Never store credentials or card data here. | `vault.js` |
@@ -61,7 +62,7 @@ For a ₹750 fare with ₹200 wallet credit and ₹75 pass savings, the fare pai
 
 ### Suggested next work
 
-1. Agree on one screen per branch and use the status reports below to identify gaps. Replace the corresponding `STUB` sections incrementally. Preserve App savings when updating the Apps catalogue and preserve the shared mobile rules when replacing Calendar.
+1. Agree on one screen per branch and use the status reports below to identify gaps. Replace the corresponding `STUB` sections incrementally. Preserve App savings when updating the Apps catalogue and retain the shared mobile rules at the end of `calendar.css`.
 2. For changes shared by Today and Tasks, test both screens. For note promotion, verify only unchecked lines become tasks and the backlink survives reload. For savings, test a second SIM and a second app.
 3. Before adding hosted sync, design sign-in, per-user data ownership, authorization on every API, durable storage, backups and conflict handling. Keep the current .NET service on loopback. Review the dependency warnings and CSS parity notes in [rebuild notes](rebuild-notes.md).
 4. Include routes tested, screenshots with fictional data, data shape changes and known limitations in each pull request. Never upload a real backup as a fixture.
@@ -162,7 +163,7 @@ The custom App savings module is at the end of apps.js and apps.css. Preserve it
 
 ## Current checkpoint
 
-See the [Notes and notebooks report](03-notes-status.md), [Tasks report](03-tasks-status.md), [Today / Daybook report](03-today-daybook-status.md), [integration report](04-integrations-status.md) and [rebuild notes](rebuild-notes.md) for implemented behavior, upcoming screens and known issues. The picker startup exception is intentional for source parity. The older README under wwwroot describes a previous version.
+See the [Calendar report](03-calendar-status.md), [Notes and notebooks report](03-notes-status.md), [Tasks report](03-tasks-status.md), [Today / Daybook report](03-today-daybook-status.md), [integration report](04-integrations-status.md) and [rebuild notes](rebuild-notes.md) for implemented behavior, upcoming screens and known issues. The picker startup exception is intentional for source parity. The older README under wwwroot describes a previous version.
 
 ## Browser checks
 
@@ -177,6 +178,7 @@ node ../verify-pickers.mjs
 node ../verify-daybook.mjs
 node ../verify-tasks.mjs
 node ../verify-notes.mjs
+node ../verify-calendar.mjs
 node ../verify-referrals.mjs
 node ../verify04.mjs
 node ../verify04-app.mjs

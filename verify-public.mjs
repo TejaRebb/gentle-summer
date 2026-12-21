@@ -37,11 +37,22 @@ try{
   assert.match(await page.innerText('h1'),/Public test only/)
   const other=await visit()
   assert.equal(await other.locator('.rf-app').count(),0)
-  for(const route of ['today','tasks/all','notes','notebooks','accounts','apps/bus','referrals']){
+  for(const route of ['today','tasks/all','calendar','notes','notebooks','accounts','apps/bus','referrals']){
     await other.goto(base+'#/'+route)
     await other.waitForFunction(route=>document.querySelector('ol .active')?.dataset.view===route.split('/')[0],route)
     assert.equal(await other.locator('main > pre').count(),0,route)
   }
+  await other.goto(base+'#/calendar')
+  await other.waitForSelector('.cal-col')
+  assert.equal(await other.locator('.cal-col').count(),7)
+  other.once('dialog', d=>d.accept('Calendar persistence check #sample'))
+  await other.locator('.cal-col.today').click({position:{x:12,y:350}})
+  await other.waitForSelector('.cal-ev.meet')
+  await other.reload()
+  assert.equal(await other.locator('.cal-ev.meet b').innerText(),'Calendar persistence check')
+  await page.goto(base+'#/calendar')
+  await page.waitForSelector('.cal-col')
+  assert.equal(await page.locator('.cal-ev').count(),0)
   assert.deepEqual(errors,[])
   console.log('Public client passed storage isolation, reload, route and network checks.')
 } finally { await browser?.close(); server.close() }

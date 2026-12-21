@@ -12,6 +12,8 @@
 !/03-tasks-status.md
 !/03-notes-status.md
 !/verify-notes.mjs
+!/verify-calendar.mjs
+!/03-calendar-status.md
 !/verify-referrals.mjs
 !/03-today-daybook-status.md
 !/package.json

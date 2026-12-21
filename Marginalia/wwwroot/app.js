@@ -1099,7 +1099,7 @@ function mount(fn){
  main.innerHTML='<div class="fade">'+fn()+'</div>';
  const txn=$('form[data-add=transactions]');if(txn)txn.id='txnForm';
 }
-const viewCalendar=()=>mount(calendar),viewTravel=()=>travelScreen(),viewWatch=watchScreen,viewWatched=watchScreen;
+const viewTravel=()=>travelScreen(),viewWatch=watchScreen,viewWatched=watchScreen;
 const viewAccounts=()=>mount(financeView),viewMoney=viewAccounts,viewAssets=viewAccounts,viewSubs=viewAccounts,viewCoupons=viewAccounts,viewPlate=viewAccounts;
 function makeTask(parsed){
  return {...parsed,id:uid(),created:Date.now(),remind:!!parsed.due,done:false,notified:false,blockedBy:[],subs:[]};
@@ -1172,12 +1172,135 @@ function addEntry(k,x,id){
  save();render();toast('Added.');
 }
 
-function calendar(){
- const start=addDays(today(),-((new Date(today()).getUTCDay()+6)%7));
- const entries=[...db.tasks.filter(t=>!t.done),...(db.meetings||[]),...db.subs,...db.accounts,...db.trips].map(x=>({...x,name:x.text||x.name||x.place,due:day(x.next||x.due||x.start)}));
- return title('Calendar · week '+Math.ceil((Date.parse(today())-Date.parse(today().slice(0,4)+'-01-01')+86400000)/604800000),'Calendar',entries.some(x=>x.due>=start&&x.due<=addDays(start,6))?'':'Suspiciously peaceful..')+
- Array.from({length:7},(_,i)=>{const d=addDays(start,i);return row(d,entries.filter(x=>x.due===d).map(x=>taskById(x.id)?`<a href="#/tasks/all" data-task-link="${esc(x.id)}">${esc(x.name)}</a>`:esc(x.name)).join(' · '))}).join('')
+// Calendar is a projection of the task ledger. Only week navigation is local.
+let calAnchor = null;
+function calHue(t) {
+  const key = t.tags?.[0] || t.who || t.text || '';
+  let h = 0;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 360;
+  return h;
 }
+function untilTxt(ts, now = Date.now()) {
+  const m = Math.round((ts - now) / 60000);
+  if (m < 1) return 'now';
+  if (m < 60) return `in ${m}m`;
+  if (m < 1440) return `in ${Math.floor(m / 60)}h ${m % 60}m`;
+  return `in ${Math.round(m / 1440)}d`;
+}
+
+function viewCalendar() {
+  const H0 = 7, H1 = 23, PX = 48, now = Date.now();
+  const first = startOfDay(calAnchor ?? now);
+  first.setDate(first.getDate() - (first.getDay() + 6) % 7);
+  const ws = first.getTime();
+  const dateAt = offset => {
+    const d = new Date(ws);
+    d.setDate(d.getDate() + offset);
+    return d.getTime();
+  };
+  const days = Array.from({length: 7}, (_, i) => dateAt(i));
+  const we = dateAt(7), last = new Date(days[6]), sod = startOfDay(now).getTime();
+  const week = Math.ceil(((ws - new Date(first.getFullYear(), 0, 1)) / DAY + 1) / 7);
+  const shortDate = d => d.toLocaleDateString([], {day:'numeric', month:'short'});
+  const range = first.getMonth() === last.getMonth()
+    ? `${first.getDate()} – ${last.getDate()} ${first.toLocaleDateString([], {month:'long'})}`
+    : `${shortDate(first)} – ${shortDate(last)}`;
+  const evs = db.tasks.filter(t => t.due && t.due >= ws && t.due < we);
+  const meets = evs.filter(t => t.end), pins = evs.filter(t => !t.end);
+  const booked = meets.reduce((s, t) => s + (t.end - t.due), 0);
+  const upcoming = db.tasks.filter(t => !t.done && t.due && (t.end || t.due) >= now)
+    .sort((a,b) => a.due - b.due).slice(0,5);
+  const y = ts => {
+    const d = new Date(ts);
+    return Math.min(H1 - H0, Math.max(0, d.getHours() + d.getMinutes() / 60 - H0)) * PX;
+  };
+  const nowY = y(now);
+  const weekday = d => new Date(d).toLocaleDateString([], {weekday:'short'});
+  function column(day, index) {
+    const list = evs.filter(t => t.due >= day && t.due < (days[index+1] ?? we)).sort((a,b) => a.due - b.due);
+    // Reuse the first available lane. The busiest overlap sets the whole day's scale.
+    const lanes = [];
+    const placed = list.filter(t => t.end).map(t => {
+      let i = lanes.findIndex(end => end <= t.due);
+      if (i < 0) i = lanes.length;
+      lanes[i] = t.end;
+      return {t, i};
+    });
+    const n = Math.max(1, lanes.length);
+    const cutoff = new Date(day).setHours(H1);
+    const blocks = placed.map(({t, i}) => {
+      const h = Math.max(24, (Math.min(t.end, cutoff) - t.due) / 36e5 * PX - 3);
+      const live = now >= t.due && now < t.end;
+      return `<a class="cal-ev meet ${n > 1 ? 'narrow' : ''} ${t.done ? 'done' : ''} ${live ? 'live' : ''} ${h < 40 ? 'slim' : ''}" href="#/tasks/all" data-id="${esc(t.id)}"
+        style="top:${y(t.due)}px;height:${h}px;left:calc(${i / n * 100}% + 3px);width:calc(${100 / n}% - 6px);--h:${calHue(t)}"
+        title="${esc(t.text)} · ${hm(t.due)}–${hm(t.end)}">
+        <b>${esc(t.text)}</b><span>${hm(t.due)} – ${hm(t.end)}</span>${t.who ? `<em>${avatar(t.who)}${esc(t.who)}</em>` : ''}${live ? '<i class="cal-live">live</i>' : ''}</a>`;
+    }).join('');
+    const flags = list.filter(t => !t.end).map(t =>
+      `<a class="cal-ev pin ${y(t.due) < 16 ? 'early' : ''} ${t.done ? 'done' : ''} ${t.pri > 1 ? 'hot' : ''}" href="#/tasks/all" data-id="${esc(t.id)}" style="top:${y(t.due)}px" title="${esc(hm(t.due) + ' · ' + t.text)}"><i></i><span>${hm(t.due).replace(/:00/, '')}</span><b>${esc(t.text)}</b></a>`).join('');
+    const isT = day === sod;
+    return `<div class="cal-col ${isT ? 'today' : ''} ${index >= 5 ? 'wkend' : ''} ${day < sod ? 'past' : ''}" data-day="${day}">
+      ${isT ? `<div class="cal-now" style="top:${nowY}px"><i>${hm(now)}</i></div>` : ''}${blocks}${flags}</div>`;
+  }
+  const cards = upcoming.map((t,i) => `<li class="${t.end ? 'm' : 'r'}" role="link" tabindex="0" data-id="${esc(t.id)}" style="--h:${calHue(t)}">
+    <em>${i === 0 ? 'Next' : untilTxt(t.due,now)}</em><b>${esc(t.text)}</b>
+    <span>${weekday(t.due)} ${hm(t.due)}${t.end ? ' · ' + durTxt(t.end - t.due) : ''}</span>${i === 0 ? `<i>${untilTxt(t.due,now)}</i>` : ''}</li>`).join('');
+  main.innerHTML = `<div class="cal fade">
+    <header class="cal-head">
+      <div>
+        <div class="eyebrow">Calendar · week ${week}</div>
+        <h1>${esc(range)}<span>${first.getFullYear()}</span></h1>
+        <p class="cal-sum">${meets.length ? `${plural(meets.length, 'meeting')}, ${durTxt(booked)} booked` : 'No meetings. Suspiciously peaceful.'}${pins.length ? ' · ' + plural(pins.length, 'reminder') : ''}.</p>
+      </div>
+      <nav class="cal-nav"><button data-w="-1" aria-label="Previous week">←</button><button data-w="0">This week</button><button data-w="1" aria-label="Next week">→</button></nav>
+    </header>
+    ${cards ? `<ol class="cal-next">${cards}</ol>` : ''}
+    <div class="cal-grid" style="--px:${PX}px;--rows:${H1 - H0}">
+      <div class="cal-days"><span></span>${days.map(d => `<span class="${d === sod ? 'today' : ''}"><small>${weekday(d)}</small><b>${new Date(d).getDate()}</b></span>`).join('')}</div>
+      <div class="cal-body">
+        <div class="cal-hours">${hourLabels()}</div>
+        ${days.map(column).join('')}
+      </div>
+    </div>
+    <p class="cal-tip">Click an empty slot to book 30 minutes. Or type <code>6-6:30pm</code> in any task line.</p>
+  </div>`;
+  function hourLabels() {
+    return Array.from({length:H1-H0}, (_,i) => {
+      const h = H0 + i;
+      return `<span>${h === 12 ? 'noon' : (h % 12 || 12) + (h < 12 ? 'a' : 'p')}</span>`;
+    }).join('');
+  }
+  $$('.cal-nav button').forEach(b => b.onclick = () => {
+    const w = +b.dataset.w;
+    calAnchor = w === 0 ? null : dateAt(w * 7);
+    render();
+  });
+  $$('.cal [data-id]').forEach(el => {
+    el.onclick = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      openTask = el.dataset.id;
+      location.hash = '#/tasks/all';
+    };
+    if (el.matches('li')) el.onkeydown = e => { if (e.key === 'Enter') el.click(); };
+  });
+  $$('.cal-col').forEach(col => col.onclick = e => {
+    if (e.target !== col) return;
+    const mins = Math.round((e.offsetY / PX) * 2) * 30 + H0 * 60;
+    const start = new Date(+col.dataset.day).setHours(0, mins, 0, 0);
+    const end = start + 30 * 60000;
+    const text = prompt(`Book ${hm(start)} – ${hm(end)}`, '');
+    if (!text?.trim()) return;
+    const p = parseQuick(text);
+    db.tasks.push({id:uid(), text:p.text || text.trim(), due:start, end, remind:true, pri:p.pri,
+      tags:p.tags, who:p.who, est:30, repeat:null, done:false, created:Date.now(), notified:false});
+    save();
+    render();
+    toast('Booked', `${text.trim()} · ${hm(start)}`);
+  });
+  if (sod >= ws && sod < we) $('.cal-body').scrollTop = Math.max(0, nowY - 120);
+}
+
 function coverURL(x){
  const raw=x.cover||x.poster||x.artworkUrl100?.replace('100x100','300x450')||x.image?.medium||
   x.images?.jpg?.image_url||x.posterImage?.medium||x.original?.source||x.thumbnail?.source||
@@ -1599,7 +1722,6 @@ page.onsubmit=e=>{
  addEntry(k,x,id);
 };
 page.onclick=e=>{
- if(e.target.dataset.taskLink)openTask=e.target.dataset.taskLink;
  if(e.target.closest('.task.line')||!e.target.dataset.act)return;
  const [act,id]=e.target.dataset.act.split(':');
  const find=k=>db[k].find(x=>x.id===id);
