@@ -1,0 +1,162 @@
+/* Shared mobile shell and touch controls. */
+.phone-top,#mobileDock{display:none}
+.txn-list b,.txn-list small{display:block}
+.txn-list b{font-weight:500}
+.txn-list small{font-size:12px;color:var(--muted)}
+#main .txn-list .txn-value{flex:0 1 auto;min-width:0;text-align:right;font-variant-numeric:tabular-nums}
+#installHelp{max-width:min(410px,92vw);max-height:86dvh;overflow:auto;font-size:15px}
+#installHelp h2{font-size:28px;margin:10px 0}
+#installHelp .btn{width:100%;min-height:44px}
+@media(max-width:980px){
+ :root{--dock-height:calc(65px + env(safe-area-inset-bottom));--edge:clamp(16px,5vw,32px)}
+ html{scroll-padding-bottom:calc(var(--dock-height) + 20px);-webkit-text-size-adjust:100%}
+ body:has(#mobileMenu[open]){overflow:hidden}
+ .shell{display:block;min-height:0}
+ .shell>nav.toc{display:none}
+ #main{padding:0 max(var(--edge),env(safe-area-inset-right)) calc(var(--dock-height) + 56px) max(var(--edge),env(safe-area-inset-left));max-width:780px;margin:auto}
+ .phone-top,#mobileDock{background:var(--bg);color:var(--ink)}
+ .phone-top{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:env(safe-area-inset-top) max(var(--edge),env(safe-area-inset-right)) 0 max(var(--edge),env(safe-area-inset-left))}
+ .phone-top a{display:flex;align-items:center;gap:8px;color:inherit;text-decoration:none;font:22px var(--serif);letter-spacing:-.04em;min-height:57px;margin-right:auto}
+ .phone-top a svg{width:31px}
+ .phone-top small{font:11px var(--mono);color:var(--muted)}
+ .phone-top button,.menu-head button{appearance:none;border:none;background:none;min-height:44px;min-width:44px;color:var(--ink);cursor:pointer}
+ .phone-top button{margin-right:-10px}
+ #mobileDock svg,.phone-top button svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}
+ #mobileDock{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;bottom:0;inset-inline:0;z-index:40;border-top:1px solid var(--line);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);height:var(--dock-height)}
+ #mobileDock>*{font:500 11px var(--sans);border:0;background:none;color:var(--muted);text-decoration:none;display:flex;align-items:center;justify-content:center;gap:4px;flex-direction:column;cursor:pointer}
+ #mobileDock [aria-current]{color:var(--accent)}
+ #mobileDock [aria-current] svg{stroke-width:2}
+ #mobileDock>*:active{background:var(--faint)}
+ #mobileMenu{position:fixed;margin:auto auto 0;inset:0;width:min(100%,600px);max-width:100%;max-height:92vh;max-height:92dvh;padding:0;border:0;border-radius:22px 22px 0 0;background:var(--bg);color:var(--ink);overscroll-behavior:contain}
+ .menu-head{position:sticky;top:0;background:var(--bg);z-index:1;display:flex;align-items:center;justify-content:space-between;padding:6px var(--edge);border-bottom:1px solid var(--line)}
+ .menu-head b{font:24px var(--serif)}
+ .menu-head button{font:600 15px var(--sans);color:var(--accent)}
+ #mobileMenu nav.toc{display:block;position:static;overflow:visible;padding:8px var(--edge) calc(22px + env(safe-area-inset-bottom));height:auto;border:0}
+ #mobileMenu :is(.brand,.sub,.mode,kbd,#navFoot,.nav-section,#navNewTask,#navNewNote){display:none}
+ #mobileMenu nav.toc ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 8px}
+ #mobileMenu #finNav:before,#mobileMenu #nav:before{content:"Finance";grid-column:1/-1;font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:14px 8px 5px}
+ #mobileMenu #nav:before{content:"Life"}
+ #mobileMenu nav.toc ol a{font-size:15px;min-height:44px;line-height:1.3;overflow-wrap:anywhere}
+ #mobileMenu nav.toc ol a:before,#mobileMenu .nav-group{display:none}
+ #mobileMenu .hk{margin-top:12px}
+ #mobileMenu .hk-panel{margin:0}
+ #mobileMenu .ghost,#mobileMenu .hk-btn{min-height:44px;font-size:14px}
+ #mobileMenu .nav-foot{margin-top:14px}
+ #main header.page,.daybook{padding-top:28px}
+ #main header.page{padding-bottom:18px;margin-bottom:16px}
+ #main .watchx header.page{margin-bottom:0}
+ #main h1{font-size:clamp(34px,9vw,50px);overflow-wrap:anywhere;line-height:1.04}
+ #main .lede{font-size:16px;line-height:1.45}
+ #main .db-head{gap:12px}
+ #main .db-greet{font-size:clamp(30px,8vw,44px);line-height:1.1}
+ #main .db-sum{font-size:15px;line-height:1.45}
+ #main .daybook .w-f{min-height:40px}
+ #main .daybook .write .pk-btn{min-height:38px}
+ #main .daybook .task .t-actions{opacity:1}
+ #main .day-plan{min-height:44px}
+ #main .wk-tabs .wk{margin-top:0;padding:12px 8px;gap:2px 8px;border-bottom:1px solid var(--line)}
+ #main .wk-tabs{grid-template-columns:repeat(2,minmax(0,1fr));border:0}
+ #main .wk-tabs a:last-child{grid-column:1/-1;max-width:none}
+ #main .wk-tabs .wk-n{font-size:23px;color:var(--muted)}
+ #main .wk-tabs .on .wk-n{color:var(--k)}
+ #main .wq{gap:8px}
+ #main .wq input[type=text]{font-size:16px}
+ #main .wq-hint{font-size:9px}
+ #main .wk-bar{height:48px}
+ #main .wv-tog button{min-height:30px}
+ #main .wc-cover,#main .wc-more{opacity:1}
+ #main .wc-cover{width:26px;height:26px}
+ #main .w-aud-b{width:33px;height:30px}
+ #main .wc-go,#main .wc-link,#main .wc-x{min-height:38px}
+ #main .wc-foot{flex-wrap:wrap;gap:2px}
+ #main .wc-more{gap:0;transform:none}
+ #main .wc-link{padding-inline:6px}
+ #main .wd-strip .ep{height:36px;margin-block:2px}
+ #main .dots{gap:0}
+ #main .dots button.dot{padding:0;border:8px solid transparent;background-clip:content-box;width:32px;height:32px;box-shadow:inset 0 0 0 1.5px var(--muted)}
+ #main .dots button.dot.on{box-shadow:none;background-color:var(--accent)}
+ #main form[data-add]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;align-items:start}
+ #main form[data-add] label{min-width:0;letter-spacing:.04em;font-size:10.5px}
+ #main form[data-add] label:first-child,#main form[data-add]>.btn,#main form[data-add] label:last-of-type:nth-child(even){grid-column:1/-1}
+ #main form[data-add] :is(input,select,.pk-btn){font-size:16px;min-height:46px;border-radius:10px}
+ #main form[data-add] .pk-btn{margin-top:7px;background:var(--surface)}
+ #main form[data-add] .btn{font-size:15px;min-height:46px}
+ #main form[data-add] .pk-native{min-height:0}
+ #main #txnForm{padding:16px;background:var(--faint);border-radius:16px;margin:16px 0 24px}
+ #main #txnForm label:has([name=due]),#main #txnForm #cinemaChoice{grid-column:1/-1}
+ #main #txnForm .btn{background:var(--ink);color:var(--bg)}
+ #main .tabs a{min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+ #main .txn-list .row{gap:8px}
+ #main .txn-list .lbl{min-height:40px;font-size:10px;padding-inline:4px}
+ #main .txn-list span{overflow-wrap:anywhere}
+ #main .txn-list b{font-size:15px}
+ #main .txn-list h2{font-size:25px;margin:0}
+ #main .txn-list{margin-bottom:32px}
+ #main .rf-form :is(input,textarea,select),#main .editor textarea.body{font-size:16px}
+ #toasts{left:14px;right:14px;bottom:calc(var(--dock-height) + 10px);align-items:center;pointer-events:none}
+ #toasts .toast{width:min(100%,450px);min-width:0;pointer-events:auto;overflow-wrap:anywhere}
+ #toasts button{min-height:36px}
+ .pk-pop{max-width:calc(100vw - 16px);max-height:75dvh;overflow:auto}
+}
+@media(max-width:360px){
+ .phone-top a{font-size:20px}
+ #main #txnForm{padding:12px}
+ #main .wq-hint{max-width:24%}
+ #main .db-head{gap:6px}
+ #main .daybook .w-f{padding-inline:6px}
+ #main .daybook .w-f .pk-btn{gap:4px}
+ #main .tabs{gap:5px}
+}
+.notes-back,.phone-add{display:none}
+.month-switch b{font:500 19px var(--serif);text-align:center}
+.month-switch a:last-child{margin-left:auto}
+.envelope-panel summary{cursor:pointer;font:22px var(--serif);padding:12px 0}
+@media(max-width:980px){
+ #main .notes-v2 .notes-layout{display:grid;grid-template-columns:minmax(0,1fr);overflow:visible;gap:0}
+ #main .notes-v2:not(.note-open) .editor,#main .note-open .page,#main .note-open .notes-layout>div:first-child{display:none}
+ #main .note-open .notes-back{display:flex;align-items:center;padding:12px 0;min-height:52px;font:15px var(--sans);text-decoration:none;color:var(--accent);overflow-wrap:anywhere}
+ #main .notes-v2 .editor{min-width:0;max-width:100%;padding:14px;min-height:0}
+ #main .notes-v2 .editor .bar{padding:0 0 8px;margin:0 0 14px;gap:8px}
+ #main .notes-v2 .bar-actions{max-width:100%;flex-wrap:wrap}
+ #main .notes-v2 .editor .lbl,#main .notes-v2 .editor .pk-btn{min-height:36px}
+ #main .notes-v2 .editor .n-colors{gap:9px;padding-block:8px}
+ #main .notes-v2 .editor .n-color{width:21px;height:21px}
+ #main .notes-v2 .editor .foot{flex-wrap:wrap;gap:10px}
+ #main .notes-v2 input.title{width:100%;min-width:0;font-size:30px}
+ #main .notes-v2 input.tags,#main .notes-v2 textarea.body,#main #noteSearch{font-size:16px;min-width:0}
+ #main .notes-v2 textarea.body{min-height:40dvh}
+ #main .notes-v2 .preview{overflow-wrap:anywhere;max-width:100%;overflow:auto}
+ #main .notes-v2 .note-list{max-height:none}
+ #main .cal{padding-top:26px}
+ #main .cal-nav button{height:38px;min-width:48px}
+ #main .cal-days,#main .cal-body{min-width:0;grid-template-columns:35px repeat(7,minmax(0,1fr))}
+ #main .cal-days b{width:29px;height:29px;font-size:18px}
+ #main .cal-days small{font-size:9px;letter-spacing:0}
+ #main .cal-now i{font-size:9px;white-space:nowrap;right:0}
+ #main .cal-hours span{font-size:9px;padding-right:5px}
+ #main .cal-body{max-height:52dvh}
+ #main .daybook .index{gap:5px 13px}
+ #main .daybook .index a{min-height:34px}
+ #main .daybook .write{grid-template-columns:var(--col) minmax(0,1fr) 40px;gap:4px 0}
+ #main .daybook .write .phone-add{display:grid;place-items:center;grid-area:1/3;width:38px;height:38px;border:0;border-radius:50%;color:var(--accent);background:var(--accent-soft);font:24px/1 var(--sans);cursor:pointer}
+ #main .daybook .write .w-when{grid-area:2/2/3/-1;flex-wrap:wrap;padding-bottom:8px}
+ #main .daybook #quickInput{min-width:0;border-bottom:1px solid var(--line);max-width:calc(100% - 12px)}
+ #main .daybook #quickInput:focus{border-color:var(--accent)}
+ #main .daybook .syntax{display:none}
+ #main .month-switch{margin:10px 0;gap:6px}
+ #main .month-switch a{min-width:40px;padding-inline:8px}
+ #main .month-switch b{font-size:17px}
+ #main #txnForm{margin:8px 0 20px;gap:10px 12px;padding-block:14px}
+ #main #txnForm label:has([name=due]){display:flex;align-items:center;gap:10px;justify-content:space-between}
+ #main #txnForm .dp-btn{margin:0;width:70%}
+ #main .fade:has(#txnForm) header.page{padding:20px 0 12px;margin-bottom:0}
+ #main .fade:has(#txnForm) h1{margin:6px 0}
+ #main .fade:has(#txnForm) .lede{font-size:14px}
+ #main .fade:has(#txnForm) .eyebrow{display:none}
+}
+@media(max-width:420px){
+ #main .cal-now i{display:none}
+ #main .daybook .write .w-when{grid-column:1/-1;justify-content:flex-start}
+ #main .daybook .write .w-f{min-width:0;max-width:46%}
+ #main .daybook .write .w-f .pk-btn{min-width:0}
+}

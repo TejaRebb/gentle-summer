@@ -6,7 +6,14 @@ Paste this paragraph into the next chat and attach the next screen’s reference
 
 > Continue [Gentle Summer](https://github.com/mattaparthikp/gentle-summer) from the latest main branch. Read HANDOFF.md, README.md and the relevant screen reports, then check the current code and Git status. We finished Watchlist, screen 5 of 25. Implement the screen I name from the attached reference photos. Check line coverage and ask for missing ranges while continuing any independent work. Preserve the current design, existing data, Today customizations and App savings. Use isolated browser tests, check mobile and desktop layouts, and document gaps. Follow my instructions for committing or publishing. Tell me which version you actually verified.
 
-## Current checkpoint
+## Mobile and offline release
+
+- At 980px and below, mobile.css and mobile.js provide a dock, a More dialog using the existing navigation and a single-pane note editor. Check touch controls, date entry and safe areas when adding screens.
+- The public build generates sw.js using pwa/worker.js, the versioned list of 35 CSS and JS files, HTML, icons and manifest. Keep new assets in the build list. Close all app windows and reopen after an online update to activate a waiting worker. The local .NET server remains separate.
+- Keep marginalia.v1 compatible. Public saves write synchronously to localStorage and request persistence when supported. Clearing site data can erase entries. See README for backup and installation steps.
+- verify-mobile.mjs runs against dist with an isolated persistent Chromium profile. It tests a next-day offline restart, a second offline entry, failed writes, note editing and 21 routes at three widths. Set PHONE_PREVIEW to an existing folder to capture screenshots.
+
+## Previous Watchlist checkpoint
 
 - [Live Watchlist](https://gentlesummer.com/#/watch/movie) · [source at this checkpoint](https://github.com/mattaparthikp/gentle-summer/commit/e2c7117) · [published build](https://github.com/mattaparthikp/gentle-summer/commit/08a74eb). The handoff itself follows those commits. Start from current main and check for collaborator changes. These links are historical reference points.
 - The release was rebuilt and compared with the live HTML and all 33 referenced CSS and JS files. The Watchlist checks passed at eight widths from 320 to 1400 px. Catalogue and guide tests used simulated responses. Availability of individual external services can vary.
@@ -70,6 +77,7 @@ node ../verify04-extra.mjs
 cd ..
 node build-public.mjs
 node verify-public.mjs
+node verify-mobile.mjs
 ```
 
 Run the other affected suites listed in README and add checks for the new screen. Inspect desktop and narrow layouts with fictional data. Update the route table, screen count, report, test commands and this checkpoint. The root .gitignore uses an allowlist. Add explicit exceptions for new reports and test scripts and review the staged diff.

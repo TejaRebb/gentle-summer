@@ -91,7 +91,7 @@ try{
  for(const width of [1440,1100,820,390,320]){
   await p.setViewportSize({width,height:900})
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+width)
-  assert.equal(await p.locator('.notes-layout').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2)
+  assert.equal(await p.locator('.notes-layout').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),width<=980?1:2)
  }
  await p.setViewportSize({width:1320,height:900})
  const book=await p.inputValue('#nbSelect')

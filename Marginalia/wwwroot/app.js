@@ -487,11 +487,11 @@ function viewTasks(filter='all',arg=''){
 }
 
 const writeLine = ph => `<div class="write"><span class="ln-time">new</span><span class="w-dot"></span><input type="text"
-  id="quickInput" aria-label="New task"${ph ? ` placeholder="${esc(ph)}"` : ''} autocomplete="off">
+  id="quickInput" enterkeyhint="done" aria-label="New task"${ph ? ` placeholder="${esc(ph)}"` : ''} autocomplete="off">
     <span class="w-when">
       <label class="w-f"><input type="date" id="qDate"></label>
       <label class="w-f"><input type="time" id="qTime"></label>
-      <button type="button" class="w-clr" id="qClr" title="Clear" hidden>×</button></span></div>
+      <button type="button" class="w-clr" id="qClr" title="Clear" hidden>×</button></span><button type="button" class="phone-add" id="submitTask" aria-label="Add task">+</button></div>
     <div class="parse" id="parsePreview"></div>`;
 function bindQuickAdd(){
   const input=$('#quickInput'), prev=$('#parsePreview'), qd=$('#qDate'), qt=$('#qTime'), clear=$('#qClr');
@@ -521,12 +521,14 @@ function bindQuickAdd(){
     for(const el of [qd,qt]){el.value='';el.dispatchEvent(new Event('change',{bubbles:true}))}
     sync();input.focus();
   };
-  input.onkeydown=e=>{
-    if(e.key!=='Enter'||e.isComposing||!input.value.trim())return;
+  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)submitTask()};
+  $('#submitTask').onclick=submitTask;
+  function submitTask(){
+    if(!input.value.trim())return input.focus();
     const p=withFields(parseQuick(input.value));
     if(!p.text)return toast('Hmm','A task needs words, not just vibes.');
     db.tasks.push(makeTask(p));
-    save();render();$('#quickInput')?.focus();
+    save();render();if(!matchMedia('(pointer:coarse)').matches)$('#quickInput')?.focus();
     toast('Added',p.due?`${p.text} · ${fmtWhen(p.due)}`:p.text);
   };
 }
@@ -962,9 +964,10 @@ function viewNotes(id,nbId) {
     .sort((a,b) => (b.pinned-a.pinned)||(b.updated-a.updated));
   const note = pool.find(n => n.id === id) || (!id && notes[0]) || null;
   const base = book ? `#/notebooks/${book.id}/` : '#/notes/';
-  if (!id && note) history.replaceState(null,'',base+note.id);
-  const rerender = () => viewNotes(note?.id,book?.id);
-  page.innerHTML = `<div class="fade life notes-v2">
+  if (!id && note && !matchMedia('(max-width:980px)').matches) history.replaceState(null,'',base+note.id);
+  const rerender = () => viewNotes(id,book?.id);
+  page.innerHTML = `<div class="fade life notes-v2 ${id && note?'note-open':''}">
+    <a class="notes-back" href="${esc(base.slice(0,-1))}">← ${book?esc(book.name):'All notes'}</a>
     <header class="page ${book?'book spine-'+book.spine:''}">${book ? `
       <div class="eyebrow"><a href="#/notebooks" class="crumb">Notebooks</a> / ${volOf(book)}</div>
       <input type="text" class="h1-input" id="nbName" value="${esc(book.name)}" aria-label="Notebook name">
@@ -976,7 +979,7 @@ function viewNotes(id,nbId) {
     <input type="search" id="noteSearch" placeholder="Search ${book?'this notebook':'notes'}  ( / )" value="${esc(raw)}">
     <button class="btn" id="newNote" title="New note (N)">New</button></div>
     <div class="note-list">${notes.map((n,i)=>noteItem(n,i,base,n===note,book)).join('') ||
-      `<div class="empty"><div class="big">${q?'No matches.':book?'Blank pages.':'No notes.'}</div>${q?'Try fewer, braver words.':'Press N to write the first one.'}</div>`}</div></div>
+      `<div class="empty"><div class="big">${q?'No matches.':book?'Blank pages.':'No notes.'}</div>${q?'Try fewer, braver words.':'Choose New to write the first one.'}</div>`}</div></div>
     ${note?editorHtml(note):'<div class="editor"><div class="empty" style="margin:auto"><div class="big">A blank page.</div>The most intimidating thing in the world. Press <kbd>N</kbd>.</div></div>'}</div></div>`;
   if (book) {
     $('#nbName').oninput = e => { if(e.target.value.trim()){ book.name=e.target.value.trim(); save(); } };
@@ -1148,6 +1151,7 @@ function addEntry(k,x,id){
  case 'budgets':db.budgets??={};if(x.name==='envelopes'||x.name==='__proto__')return toast('Choose another category.');db.budgets[x.name]=x.amount;break;
  case 'transactions':{
   if(!x.due)return toast('Choose a date.');
+  if(!Number.isFinite(x.amount)||x.amount<=0)return toast('Enter an amount greater than zero.');
   db.txns??=[];
   const t=addTxn({id:x.id,note:x.name,amount:x.amount,at:fromIso(x.due),cat:x.category,type:x.kind==='Expense'?'out':'in',accountId:x.accountId});
   if(x.cinema&&t.type==='out'&&x.category.trim().toLowerCase()==='entertainment'){
@@ -1175,7 +1179,19 @@ function addEntry(k,x,id){
  case 'plans':(db.plans??=[]).push({...x,parent:arg,tab:tripTab(sub)});break;
  default:(db[k]??=[]).push(x);
  }
- save();render();toast('Added.');
+ const stored=save();
+ if(k==='transactions'){
+   if(stored===false){
+     removeTxn(db.txns.find(t=>t.id===x.id));
+     if(db.visits)db.visits=db.visits.filter(v=>v.tx!==x.id);
+     return;
+   }
+   if(x.due.slice(0,7)!==(arg||today().slice(0,7)))location.hash='#/money/'+x.due.slice(0,7);
+   else render();
+   toast('Transaction added',x.name+' · '+money(x.amount,Number.isInteger(x.amount)?0:2));
+   return;
+ }
+ render();if(stored!==false)toast('Added.');
 }
 
 // Calendar is a projection of the task ledger. Only week navigation is local.
@@ -2015,15 +2031,17 @@ const sum=items=>items.reduce((total,x)=>total+Number(x.amount),0);
 function ledger(){const [,arg]=bindRoute();
  const month=/^\d{4}-(0[1-9]|1[012])$/.test(arg)?arg:today().slice(0,7);
  const shift=n=>{const d=new Date(month+'-01');d.setUTCMonth(d.getUTCMonth()+n);return 'money/'+d.toISOString().slice(0,7)};
- const tx=ledgerRows().filter(x=>x.due?.slice(0,7)===month);
+ const tx=ledgerRows().filter(x=>x.due?.slice(0,7)===month).reverse().sort((a,b)=>b.due.localeCompare(a.due));
+ const cash=n=>money(n,Number.isInteger(n)?0:2);
  const income=sum(tx.filter(x=>x.kind==='Income')),spent=sum(tx.filter(x=>x.kind==='Expense'));
  const date=month===today().slice(0,7)?today():month+'-01';
- return title('This month','The ledger','Spent '+money(spent)+' · Income '+money(income)+' · Kept · '+(income?Math.round(100*(income-spent)/income):0)+'%')+
- '<div class="tabs">'+link(shift(-1),'←')+month+link(shift(1),'→')+link('money','Current month')+'</div>'+
- form('transactions',nameField+amount+field('kind','Type',['Expense','Income'])+field('category','Category')+'<label>Account<select name="accountId">'+window.mgAccOpts()+'</select></label>'+field('due','Date','date',date)+(db.cinemas.length?'<label hidden id="cinemaChoice">Cinema<select name="cinema"><option value="">None</option>'+db.cinemas.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select></label>':''))+
- list(tx,x=>row([x.due,x.name,x.category].join(' · '),esc(x.kind)+' '+money(x.amount)+button('remove:'+x.id,'Remove')))+
- '<h2>Envelopes.</h2>'+form('budgets',field('name','Category')+amount+field('month','Month','month',month))+
- list(envelopes(month),x=>{const used=sum(tx.filter(t=>t.category===x.name&&t.kind==='Expense'));return row(x.name,ring(used,x.amount)+money(used)+' / '+money(x.amount))});
+ return title('This month','The ledger','Spent '+cash(spent)+' · Income '+cash(income)+' · Kept · '+(income?Math.round(100*(income-spent)/income):0)+'%')+
+ `<div class="tabs month-switch"><a aria-label="Previous month" href="#/${shift(-1)}">←</a><b>${monthName(fromIso(month+'-01'))}</b><a aria-label="Next month" href="#/${shift(1)}">→</a><a href="#/money">This month</a></div>`+
+ form('transactions',nameField+amount.replace('<input','<input required inputmode="decimal"')+field('kind','Type',['Expense','Income'])+field('category','Category')+'<label>Account<select name="accountId">'+window.mgAccOpts()+'</select></label>'+field('due','Date','date',date)+(db.cinemas.length?'<label hidden id="cinemaChoice">Cinema<select name="cinema"><option value="">None</option>'+db.cinemas.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select></label>':''),'Add transaction')+
+ '<section class="txn-list"><h2>Transactions.</h2>'+
+ (tx.length?tx.map(x=>`<div class="row"><span><b>${esc(x.name)}</b><small>${esc([x.due,x.category].filter(Boolean).join(' · '))}</small></span><span class="txn-value"><b>${cash(+x.amount)}</b><small>${esc(x.kind)}</small></span>${button('remove:'+x.id,'Remove')}</div>`).join(''):'<p class="muted">No transactions this month.</p>')+'</section>'+
+ '<details class="envelope-panel"><summary>Budget envelopes</summary>'+form('budgets',field('name','Category')+amount+field('month','Month','month',month))+
+ list(envelopes(month),x=>{const used=sum(tx.filter(t=>t.category===x.name&&t.kind==='Expense'));return row(x.name,ring(used,x.amount)+money(used)+' / '+money(x.amount))})+'</details>';
 }
 function processDues(){/* STUB 03 finance. Await EMI and card posting rules before moving money. */}
 // STUB D3. The 30 positions and inclusive day-30 total follow Q14.
@@ -2297,6 +2315,19 @@ page.onclick=e=>{
     else if (e.key === '?') $('#helpDlg').showModal();
   });
 
+  // A home-screen app can resume after midnight without a page load.
+  let displayDay=today();
+  const resumeDay=()=>{
+    const next=today();
+    if(next===displayDay)return;
+    const form=$('#txnForm');
+    if(form && (form.elements.name.value||form.elements.amount.value||form.elements.category.value))return;
+    if($('#quickInput')?.value||$('#qDate')?.value||$('#qTime')?.value)return;
+    displayDay=next;
+    if(['#/today','#/money'].includes(location.hash))render();
+  };
+  addEventListener('pageshow',resumeDay);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeDay()});
   // Keep other tabs in sync.
   addEventListener('storage', e => {
     if (e.key !== STORE_KEY || !e.newValue) return;

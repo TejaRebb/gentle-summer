@@ -68,7 +68,7 @@ try{
  for(const width of [1320,1024,761,760,390,320]){
   await p.setViewportSize({width,height:1000})
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'overflow '+width)
-  assert(await p.locator('.cal-days').evaluate(el=>el.offsetWidth>=640))
+  assert(await p.locator('.cal-days').evaluate(el=>el.scrollWidth<=el.parentElement.clientWidth+1&&el.lastElementChild.getBoundingClientRect().right<=innerWidth))
   if(process.env.CAL_PREVIEW && [1320,390].includes(width)){
    await p.locator('.cal').screenshot({path:process.env.CAL_PREVIEW+'/'+width+'.png'})
   }

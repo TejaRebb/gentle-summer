@@ -35,3 +35,6 @@
 
 !/build-public.mjs
 !/verify-public.mjs
+
+!/pwa/
+!/verify-mobile.mjs

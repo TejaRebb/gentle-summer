@@ -79,6 +79,7 @@ Run from the repository root with a modern Node.js installation, Python 3 and th
 ```sh
 node build-public.mjs
 node verify-public.mjs
+node verify-mobile.mjs
 python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 ```
 
@@ -94,6 +95,7 @@ git switch main
 git pull --ff-only origin main
 node build-public.mjs
 node verify-public.mjs
+node verify-mobile.mjs
 git worktree add --detach ../gentle-summer-release origin/gh-pages
 rsync -av --delete --exclude=.git --exclude=CNAME dist/ ../gentle-summer-release/
 git -C ../gentle-summer-release add -A
@@ -110,9 +112,18 @@ git worktree remove ../gentle-summer-release
 
 To roll back a release, revert the affected release commit on a branch based on the latest `origin/gh-pages`, review the diff and push the revert to `gh-pages`. Check HTTPS, the storage notice and a fresh browser profile after deployment. Domain DNS, mail routing and certificate provisioning are separate from the source branch.
 
+### Install on your phone
+
+1. Open [Gentle Summer](https://gentlesummer.com/) online. If you already have entries, save a backup through **More → Housekeeping → Export JSON** first.
+2. On iPhone, use Safari’s Share menu and choose **Add to Home Screen**. On Android, tap the install icon in the header or use Chrome’s **Install app** or **Add to Home screen**.
+3. Open the new icon online once so the app can cache its files. Check your entries. If the installed app starts empty, use **Import JSON** under Housekeeping to restore your backup. Import replaces the current data.
+4. Open **Money**, enter a name and positive amount, check the date and type, then tap **Add transaction**. Confirm the row appears. If saving fails, keep the form open, free storage and retry. Use the month arrows to see older transactions.
+
+Use the same installed app each day. Public entries stay on that device in its browser storage. Private browsing, clearing site data, storage eviction or uninstalling may lose them. Keep regular JSON backups. There is no account sync. The app shell and ledger work offline after setup. External catalogues, map tiles and remote images still need connectivity.
+
 ### Data boundaries
 
-A different browser, cleared site data, a switch from localhost to the hosted domain or a domain change can make existing entries unavailable. Export on the old origin first. Import only a trusted backup into a profile you intend to replace. Browser storage is readable by scripts on the same origin. It is unsuitable for secrets or sensitive financial records. The app still contacts external catalogue, image and mapping providers for selected features. See [integration details](04-integrations-status.md). There is no offline service worker.
+A different browser, cleared site data, a switch from localhost to the hosted domain or a domain change can make existing entries unavailable. Export on the old origin first. Import only a trusted backup into a profile you intend to replace. Browser storage is readable by scripts on the same origin. It is unsuitable for secrets or sensitive financial records. The app still contacts external catalogue, image and mapping providers for selected features. See [integration details](04-integrations-status.md).
 
 
 ## Run locally with SQLite
@@ -190,6 +201,7 @@ node ../verify04-extra.mjs
 cd ..
 node build-public.mjs
 node verify-public.mjs
+node verify-mobile.mjs
 ```
 
 The integration checks simulate external responses and use isolated test data.
