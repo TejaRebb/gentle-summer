@@ -135,6 +135,11 @@
 
 /* Today — keep the shared ledger and the dayline independent. */
 #todayTasks { container-type: inline-size; }
+#todayTasks .write { --entry-font: "Avenir Next", "Trebuchet MS", var(--sans); }
+#todayTasks .write .ln-time { font-family: var(--entry-font); }
+#todayTasks #quickInput { font: 14px/1.4 var(--entry-font); }
+#todayTasks .write .w-f input,
+#todayTasks .write .w-f .pk-btn { font: 12px/1.4 var(--entry-font); }
 #todayTasks .day-icon { width: 20px; height: 20px; flex: none; pointer-events: none; }
 #todayTasks [hidden], #todayTasks .parse:empty { display: none; }
 #todayTasks .syntax { transition-delay: 160ms; }

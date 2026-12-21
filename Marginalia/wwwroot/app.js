@@ -480,7 +480,7 @@ function viewTasks(filter='all',arg=''){
 }
 
 const writeLine = ph => `<div class="write"><span class="ln-time">new</span><span class="w-dot"></span><input type="text"
-  id="quickInput" aria-label="New task" placeholder="${ph}" autocomplete="off">
+  id="quickInput" aria-label="New task"${ph ? ` placeholder="${esc(ph)}"` : ''} autocomplete="off">
     <span class="w-when">
       <label class="w-f"><input type="date" id="qDate"></label>
       <label class="w-f"><input type="time" id="qTime"></label>
@@ -837,7 +837,7 @@ function viewToday() {
     </header>
     ${dayLine(onLine)}
     <div id="todayTasks" class="page-lines">
-      ${writeLine(matchMedia('(max-width: 700px)').matches ? 'Write a line…' : 'Write a line… e.g. “Call Justas 3pm @Justas”')}
+      ${writeLine()}
       ${syntaxHint}
       ${over.length ? dayChapter('Carried over',over,'late',plural(over.length,'line')) : ''}
       ${dayChapter('Today',[...today,...doneList],'sun',

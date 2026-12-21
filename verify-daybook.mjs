@@ -92,6 +92,11 @@ try{
  await p.waitForSelector('.day-plan')
  for(const width of [1320,375]){
   await p.setViewportSize({width,height:920})
+  assert.equal(await p.locator('#quickInput').getAttribute('placeholder'),null)
+  const fonts=await p.locator('#quickInput, .write .pk-btn .dd-v').evaluateAll(fields=>
+   fields.map(el=>[getComputedStyle(el).fontFamily,getComputedStyle(el).fontSize]))
+  assert.deepEqual(fonts.map(f=>f[1]),['14px','12px','12px'])
+  assert.equal(new Set(fonts.map(f=>f[0])).size,1)
   await p.waitForTimeout(350)
   if(process.env.DAY_PREVIEW)await p.locator('.daybook').screenshot({path:process.env.DAY_PREVIEW+'/empty'+width+'.png'})
  }
