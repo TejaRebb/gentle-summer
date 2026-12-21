@@ -9,10 +9,12 @@ The application is called **gentle summer**. The solution, .NET namespace and lo
 | If you want to… | Start here |
 | --- | --- |
 | Continue development | Branch from `main` and run the .NET project below. Commit source files only. |
-| Try the public client | [Open the hosted build](https://mattaparthikp.github.io/gentle-summer/). Its data stays in the current browser profile on that origin. |
+| Try the public client | [Open gentle summer](https://gentlesummer.com/). Its data stays in the current browser profile on that origin. |
 | Check the savings tracker | Open Finance → App savings. The original `#/referrals` URL remains valid. |
 | Back up an installation | Housekeeping → Export JSON. Keep this file outside the repository. |
 | Reproduce a release | Run `node build-public.mjs` from the root and test `dist` before publishing. |
+
+Use `https://gentlesummer.com` consistently. The old GitHub Pages address, localhost and the custom domain each have separate browser storage. Switching addresses does not transfer any entries. Keep a JSON backup before moving data or clearing browser storage.
 
 ### What works and where to edit
 
@@ -79,6 +81,8 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 Open [the static preview](http://127.0.0.1:8080/). Check that two separate browser profiles have independent entries and that reloading retains edits. Only the generated `dist` contents belong on the hosting branch. Never use the repository root, the project directory or a local database as the public web root.
 
 GitHub Pages uses the root of `gh-pages`. Pushing to `main` alone does not release a site update. After a reviewed merge, a maintainer can publish using a fresh worktree. The following commands assume the canonical repository is `origin` and the release branch already exists.
+
+The production branch has a `CNAME` file containing `gentlesummer.com`. GoDaddy manages DNS. The four A records at `@` point to `185.199.108.153`, `185.199.109.153`, `185.199.110.153` and `185.199.111.153`. The `www` CNAME points to `mattaparthikp.github.io`. A normal code release needs no DNS changes. For a fork, use a separate Pages address and leave the production domain on the canonical repository.
 
 ```sh
 git fetch origin
