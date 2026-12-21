@@ -3,3 +3,88 @@
 [data-brand] {padding:12px 0;border-bottom:1px solid var(--line)}
 [data-brand] summary {cursor:pointer;margin-top:6px}
 .ap-go {font-size:1.3em}
+
+/* Referral savings */
+.rf { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.rf .eyebrow a { color: inherit; text-decoration: none; }
+.rf .eyebrow a:hover { text-decoration: underline; }
+.rf .rf-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.rf .rf-line > div { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.rf h3 { margin: 0; font-size: 25px; }
+.rf .rf-summary { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 14px; }
+.rf .rf-summary > div + div { border-left: 1px solid var(--line); padding-left: clamp(10px,2vw,28px); }
+.rf .rf-summary span, .rf-form label { display: block; color: var(--muted); font: 11px var(--mono); text-transform: uppercase; letter-spacing: .07em; }
+.rf .rf-summary b { display: block; font: 400 clamp(26px,4vw,50px)/1.2 var(--serif); margin-top: 5px; }
+.rf #rfSaved { color: var(--accent); }
+.rf > .muted-i { margin: 14px 0 30px; }
+.rf .rf-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr)); }
+.rf #rfSearch { margin-bottom: 18px; font-size: 14px; }
+.rf .rf-app { color: inherit; text-decoration: none; transition: border-color .2s; }
+.rf .rf-app:hover { border-color: var(--accent); }
+.rf .rf-app h3 { flex: 1; }
+.rf .rf-bottom, .rf .rf-entry { padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--line); }
+.rf .rf-app .muted, .rf .rf-bottom, .rf .rf-balance, .rf .rf-entry { font-size: 14px; }
+.rf .rf-balance { color: var(--muted); margin-top: 6px; }
+.rf strong { color: var(--green); font-weight: 500; }
+.rf .rf-entry { display: grid; grid-template-columns: 1.4fr 1fr auto auto; gap: 14px; align-items: center; }
+.rf small { display: block; font-size: 13px; color: var(--muted); }
+.rf .rf-empty { text-align: center; padding: 42px 16px; border: 1px dashed var(--line); border-radius: var(--radius); }
+.rf .rf-empty p { color: var(--muted); max-width: 45ch; margin: auto; }
+.rf .rf-form { display: grid; gap: 14px; margin-bottom: 20px; border-top: 2px solid var(--accent); }
+.rf-form .rf-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.rf-form label { min-width: 0; }
+.rf-form input:not(.pk-native), .rf-form .pk-btn { width: 100%; min-width: 0; margin-top: 6px; padding: 11px 12px; background: var(--surface); color: var(--ink); font: 16px var(--sans); border: 1px solid var(--line); border-radius: var(--radius); }
+.rf-form output { color: var(--green); font: 20px var(--serif); }
+.rf-form [role=alert] { color: var(--red); font-size: 14px; }
+.rf-form [role=alert]:empty, .rf-form output:empty { display: none; }
+@media (max-width: 650px) {
+  .rf .rf-summary { grid-template-columns: 1fr 1fr; }
+  .rf .rf-summary > div:first-child { grid-column: 1 / -1; }
+  .rf .rf-summary > div:nth-child(2) { padding: 0; border: 0; }
+  .rf #rfSaved { font-size: 44px; }
+  .rf .rf-entry { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .rf .rf-entry .lbl { justify-self: end; }
+  .rf .card { padding: 16px; min-width: 0; }
+  .rf .rf-form .rf-pair { grid-template-columns: 1fr; }
+}
+
+/* App savings · coupons */
+.rf .rf-shelf { margin-bottom: 22px; }
+.rf .rf-shelf > small, .rf .rf-shelf details { margin-top: 12px; }
+.rf .rf-shelf summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+.rf .rf-coupon { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); font-size: 14px; }
+.rf .rf-coupon section { flex: 1 1 220px; min-width: 0; }
+.rf .rf-coupon code { font: 600 15px var(--mono); letter-spacing: .04em; user-select: all; margin-right: 5px; }
+.rf .rf-coupon small { margin-top: 4px; }
+.rf .rf-next { color: var(--accent); font-size: 13px; margin-top: 8px; }
+.rf .rf-picker { min-width: 0; }
+.rf .rf-picker select { width: 100%; }
+
+/* Account credits and passes */
+.rf .rf-benefits { display:grid; grid-template-columns: 1fr 1.35fr; margin-top:16px; border-block:1px solid var(--line); font-size:14px; }
+.rf .rf-benefits > section { min-width:0; padding:14px 18px 14px 0; }
+.rf .rf-benefits > section + section { border-left:1px solid var(--line); padding-inline:18px 0; }
+.rf .rf-benefits h4 { margin:0; font: 21px var(--serif); }
+.rf .rf-benefits .rf-line:first-child { margin-bottom:10px; }
+.rf .rf-benefits .lbl { color:var(--accent); }
+.rf .rf-available { font: 24px var(--serif); }
+.rf .rf-benefits summary { cursor:pointer; color:var(--muted); font-size:13px; margin:8px 0; }
+.rf .rf-record, .rf .rf-pass + .rf-pass { border-top:1px dashed var(--line); padding-top:10px; margin-top:10px; }
+.rf .rf-pass .pill { margin-left:4px; }
+.rf .rf-pass-picker, .rf .rf-pass-value, .rf .rf-pair > * { min-width:0; }
+.rf .rf-benefits + .rf-entry { border-top:none; margin-top:0; }
+@media(max-width:720px) {
+  .rf .rf-benefits { grid-template-columns:1fr; }
+  .rf .rf-benefits > section { padding-right:0; }
+  .rf .rf-benefits > section + section { border-left:0; border-top:1px solid var(--line); padding-left:0; }
+}
+
+/* Keep the shared picker anchored during form edits and account navigation. */
+html:has(.rf) { scroll-behavior: auto; }
+
+
+.rf-form .rf-choices { padding:0; margin:0; min-width:0; border:none; display:flex; flex-wrap:wrap; gap:6px; }
+.rf-choices legend { font:11px var(--mono); letter-spacing:.07em; text-transform:uppercase; color:var(--muted); margin-bottom:6px; }
+.rf-form .rf-choices label { display:inline-flex; align-items:center; gap:6px; padding:9px 12px; border:1px solid var(--line); border-radius:20px; cursor:pointer; font:14px var(--sans); text-transform:none; letter-spacing:normal; color:var(--ink); }
+.rf-form .rf-choices label:has(:checked) { background:var(--accent-soft); color:var(--accent); border-color:var(--accent); }
+.rf-form .rf-choices input[type=radio] { width:auto; margin:0; padding:0; accent-color:var(--accent); }

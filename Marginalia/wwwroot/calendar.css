@@ -1,1 +1,53 @@
 /* STUB pending 03-screens/calendar.md */
+
+#main > :not(.daybook,.notes-v2) {overflow-wrap:anywhere}
+#main .row, #main form[data-add] {display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+#main .row {border-bottom:1px solid var(--line);padding:12px 0;font-size:14px}
+#main .row>span {flex:1;min-width:100px}
+#main form[data-add] {margin:22px 0;align-items:end}
+#main form[data-add] label {flex:1;min-width:min(128px,100%);font:11px var(--mono);color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+#main form[data-add] :is(input,select) {display:block;min-width:0;width:100%;font:15px var(--sans);margin-top:7px;height:43px}
+#main form[data-add] :is(input:not([type=text]),select) {background:var(--surface);border:1px solid var(--line);color:var(--ink);padding:8px;border-radius:var(--radius)}
+#main form[data-add] .btn {min-height:43px}
+#main .action {text-decoration:none}
+#main .grid>* {min-width:0}
+#main .tabs {align-items:center}
+
+/* Keep long entries and enhanced picker controls inside the shared grid. */
+.daybook .write > *, .daybook .td-f, .daybook .td-f > *, .daybook .td-f input, .daybook .ln-margin, .daybook .db-meta { min-width: 0; }
+.daybook .t-actions, .daybook .ln-tags, .daybook .w-when { flex-wrap: wrap; }
+.daybook .task.line:focus-within .t-actions { opacity: 1; }
+.daybook .td-chips > *, .daybook .t-edit { max-width: 100%; }
+.daybook .td-chips .pill, .daybook .parse .pill { white-space: normal; }
+.daybook :is(.ln-margin,.ln-tags,.td-chips,.td-sub,.parse,.db-meta,.index a) { overflow-wrap: anywhere; }
+.daybook .dl-now { pointer-events: none; }
+@media(max-width:760px) {
+  .daybook .t-actions { flex-direction: column; }
+  .daybook .t-actions .lbl { padding: 3px; font-size: 10px; }
+  .daybook .w-f { padding-inline: 5px; }
+  .daybook .task.line { row-gap: 4px; }
+  .daybook .td-seg button { padding-inline: 3px; }
+  .daybook .ledger-head .db-search { width: min(160px, 30vw); }
+}
+@media(max-width:500px) {
+  .daybook .pk-dt { flex-wrap: wrap; }
+  .daybook .td-seg button { font-size: 11px; padding-inline: 2px; }
+  .daybook .task.line > .t-drawer { grid-column: 1 / -1; }
+}
+.daybook .ledger-head input.db-search { font: 12px var(--mono); background: none; padding: 4px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.daybook .ledger-head input.db-search:focus { border-color: var(--ink); }
+@media(min-width:761px) {
+  .daybook .t-actions .lbl { padding-inline: 4px; }
+}
+.notes-v2 .notes-layout { overflow-x: auto; }
+.notes-v2 .notes-layout > div:first-child, .notes-v2 #noteSearch { min-width: 0; }
+@media (max-width: 980px) {
+  #main .notes-v2, #main .shelf-grid.cat { max-width: calc(100vw - 40px); min-width: 0; }
+  #main .notes-v2 .notes-layout { max-width: 100%; min-width: 0; }
+  #main .notes-v2 .page { overflow-wrap: anywhere; }
+  #main .notes-v2 .page-actions { flex-wrap: wrap; }
+}
+@media (max-width: 980px) {
+  #main .notes-v2 { overflow-x: auto; }
+  #main .notes-v2 .page > * { max-width: 100%; min-width: 0; }
+}

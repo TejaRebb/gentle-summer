@@ -7,6 +7,13 @@
 !/rebuild-notes.md
 !/verify04*.mjs
 !/verify-pickers.mjs
+!/verify-daybook.mjs
+!/verify-tasks.mjs
+!/03-tasks-status.md
+!/03-notes-status.md
+!/verify-notes.mjs
+!/verify-referrals.mjs
+!/03-today-daybook-status.md
 !/package.json
 !/package-lock.json
 **/.DS_Store
@@ -20,3 +27,6 @@
 **/*.user
 **/*.pfx
 **/*.pem
+
+!/build-public.mjs
+!/verify-public.mjs

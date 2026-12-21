@@ -2,7 +2,7 @@
 
 Notes, tasks & gentle nagging
 
-## 04 integrations checkpoint
+## Notes & notebooks checkpoint
 
 Run dotnet run --launch-profile http from the Marginalia project directory with the .NET 10 SDK. Open http://localhost:5182/. The https profile also binds https://localhost:7224/ and needs a local development certificate. No npm or client build is needed.
 
@@ -24,8 +24,11 @@ The shared styles.css matches all 479 lines, 31,520 bytes, CRLF, no BOM and the 
 
 Housekeeping holds the appearance switch, JSON import and export, notification permission and shortcut controls. The stored theme wins over the OS preference, including an explicit empty string for light mode. Open Housekeeping and select Shortcuts to enable the ? key. Keyboard shortcuts default off and use marginalia.keys. The 980px breakpoint stacks the sidebar above the content. Q14 keeps the currency switch hidden and normalizes INR. The shortcut 7 opens This month even though help says Subscriptions.
 
-- The shell matches the supplied 05 hash prefix. Temporary form styling resides in life.css.
-- STUB 03. Basic capture, repeats, agenda, weekly calendar, notebook shelf, editor with a small Markdown subset, watch history and ratings are previews. Full screen templates, filters, episode tracking, and recurrence rules await screen files.
+- The shell matches the supplied 05 hash prefix. Temporary layout rules for forms, Daybook and narrow screens now live in calendar.css. Preserve them when replacing the Calendar stub.
+- Today now includes the timeline, task chapters, quick entry, tally and daily quote. See 03-today-daybook-status.md for the CSS discrepancy and tests.
+- Tasks and Today share editing, completion and repeats. See 03-tasks-status.md for tests and outstanding stylesheet checks.
+- Notes includes the shelf, editor, Markdown reading mode and checklist promotion. See 03-notes-status.md.
+- STUB 03. Weekly calendar, watch history and ratings are previews. The remaining screen templates, filters and episode tracking await their screen files.
 - STUB 03. Cinema records support a basic booking log. Screen maps, film pages and tickets await details. Restaurant visits link to Plate by name. Grocery orders, travel tabs and app card layouts are provisional. The Vault does not store or accept secrets.
 - STUB 03. Ledger entries can post to an account and undo reverses their balance effect. Balances, monthly entries, envelopes, renewal totals, assets, coupons, voucher usage and Plate are provisional. Automatic dues, full subscription calculations and final dial, document attachments and detailed editing remain open.
 - 04. Watchlist and Watched send search terms and missing-cover titles directly to external catalogues. Wanderlog sends home and trip queries to Nominatim. Restaurants loads Leaflet and OpenStreetMap tiles. See 04-integrations-status.md for caches and offline behavior.

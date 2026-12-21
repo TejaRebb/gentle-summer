@@ -94,6 +94,7 @@
   catch (err) { console.error('Marginalia: stored data unreadable, starting fresh.', err); db = seed(); }
   // Fill in anything older data is missing; orphaned notes land on the loose pages.
   function normalize(d) {
+    d.referrals ??= [];
     d.watchlist ??= []; d.watched ??= []; d.cinemas ??= []; d.restaurants ??= []; d.vouchers ??= []; d.grocery ??= { items: [], orders: [] }; d.trips ??= []; d.subs ??= [];
     d.settings.currency = 'INR'; d.settings.inr = true;
     d.settings.ticket ??= 150;
@@ -366,47 +367,651 @@ function rollSubs(){
  }
 }
 function day(d){return typeof d==='number'?isoDay(d):d||''}
-function task(t){
- const due=typeof t.due==='string'?new Date(t.due+'T'+(t.time||'09:00')).getTime():t.due;
- return {...t,text:t.text??t.name,due,pri:t.pri??(t.priority==='Medium'?2:1)};
+// Today and Tasks share capture, rows and editing.
+const hm = ts => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function dayLine(items) {
+  const sod = startOfDay().getTime(), pct = ts => Math.min(100, Math.max(0, (ts - sod) / DAY * 100));
+  return `<div class="dayline" style="--now:${pct(Date.now())}%">
+    <span class="dl-past"></span>
+    ${[0, 3, 6, 9, 12, 15, 18, 21, 24].map(h => `<span class="dl-h" style="left:${h / 24 * 100}%">${h === 0 || h === 24 ? '' : h === 12 ? 'noon' : h > 12 ? h - 12 + 'p' : h + 'a'}</span>`).join('')}
+    ${items.map(t => `<a class="dl-t ${t.done ? 'done' : ''} p${t.pri}" style="left:${pct(t.due)}%" data-tip="${esc(hm(t.due) + ' · ' + t.text)}" href="#/tasks/today"></a>`).join('')}
+    <span class="dl-now"><i>now</i></span>
+  </div>`;
 }
-function chips(t){
- return (t.due?`<span class="pill p-${t.done?'done':isOver(t)?'over':daysTo(t.due)===0?'today':'due'}">${esc(fmtWhen(t.due))}</span>`:'')+
- (t.pri>1?`<span class="pill p-pri${Number(t.pri)}">${t.pri===3?'High':'Medium'}</span>`:'')+
- esc([...(t.tags||[]).map(v=>'#'+v),t.who&&'@'+t.who,t.est&&t.est+' min',t.repeat].filter(Boolean).join(' · '));
+let openTask = null;
+const chap = (mark, label, count, cls = '') => `<div class="chap ${cls}"><b>${mark}</b><span>${label}</span><em>${count}</em></div>`;
+const syntaxHint = '<p class="syntax"><code>!!</code> urgent <code>@name</code> person <code>~30m</code> estimate <code>every week</code> repeat <code>#tag</code> <code>fri 3pm</code> when <code>6–6:30pm</code> meeting</p>';
+const taskById=id=>db.tasks.find(t=>t.id===id);
+const blockersOf=t=>(t.blockedBy||[]).map(taskById).filter(b=>b&&!b.done);
+const isBlocked=t=>!t.done&&blockersOf(t).length>0;
+const isToday=t=>t.due&&daysTo(t.due)===0;
+const sortTasks=(a,b)=>a.done-b.done||(a.due??Infinity)-(b.due??Infinity)||b.pri-a.pri||a.created-b.created;
+const REPEATS={daily:'Daily',weekdays:'Weekdays',weekly:'Weekly',monthly:'Monthly'};
+const DUR=m=>m>=60?Math.round(m/6)/10+'h':m+'m';
+function durTxt(ms){
+  const m=Math.round(ms/60000);
+  return m<60?m+'m':Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':'');
 }
-function taskRow(item){
- const t=task(item);
- return `<div class="task ${t.done?'done':''} pri${Number(t.pri)}"><input class="check" aria-label="${esc(t.text)}" type="checkbox" data-act="done:${esc(t.id)}" ${t.done?'checked':''}><div><div class="t-text">${esc(t.text)}</div><div class="t-meta">${chips(t)}${t.due?button('mute:'+t.id,t.remind?'Reminding':'Muted'):''}</div></div></div>`;
+const initials=s=>String(s).trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+const whoHue=s=>[...String(s).toLowerCase()].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,17);
+const avatar=name=>`<i class="ava" style="--h:${whoHue(name)}">${esc(initials(name))}</i>`;
+const people=(tasks=db.tasks)=>[...new Set(tasks.map(t=>t.who).filter(Boolean))].sort();
+function toLocalInput(ts){
+  const d=new Date(ts);
+  d.setMinutes(d.getMinutes()-d.getTimezoneOffset());
+  return d.toISOString().slice(0,16);
 }
-const quick='<form data-add="quick"><div class="quick"><input id="quickInput" type="text" name="name" required aria-label="Quick capture" placeholder="Try “Buy tea tomorrow 17:30”"></div><button class="btn primary">Capture</button></form><div class="parse"></div>';
-function daybook(){
- const open=db.tasks.map(task).filter(t=>!t.done);
- const [quote,by]=QUOTES[Math.floor(Date.now()/DAY)%QUOTES.length];
- return title(new Date().toLocaleDateString('en-IN',{dateStyle:'full'}),greeting().slice(0,-1),'Notes, tasks & gentle nagging')+quick+
- '<div class="grid g2"><section><div class="group-h">Today</div>'+list(open.filter(t=>day(t.due)===today()),taskRow)+'</section><section><div class="group-h over">Overdue</div>'+list(open.filter(t=>t.due&&day(t.due)<today()),taskRow)+'</section></div><div class="group-h">Nudges</div>'+list([...activeSubs(),...db.accounts].filter(x=>(x.next||x.due)&&day(x.next||x.due)<=addDays(today(),7)),x=>row(x.name,esc(day(x.next||x.due))))+'<p class="quote">“'+esc(quote)+'” · '+esc(by)+'</p>';
+
+function viewTasks(filter='all',arg=''){
+  const search=$('#taskSearch')?.value||'';
+  const open=db.tasks.filter(t=>!t.done);
+  const lists={
+    all:open,today:open.filter(t=>isToday(t)||isOver(t)),
+    upcoming:open.filter(t=>t.due&&!isOver(t)),someday:open.filter(t=>!t.due),
+    reminders:open.filter(t=>t.remind&&t.due),blocked:open.filter(isBlocked),
+    done:db.tasks.filter(t=>t.done).sort((a,b)=>b.doneAt-a.doneAt),
+    tag:open.filter(t=>t.tags.includes(arg)),who:open.filter(t=>t.who===arg)
+  };
+  const folks=people(open),tags=[...new Set(db.tasks.flatMap(t=>t.tags))].sort();
+  const items=Object.hasOwn(lists,filter)?lists[filter]:open;
+  if(filter!=='done')items.sort(sortTasks);
+  const list=items.filter(t=>[t.text,t.tags.join(' '),t.who,t.memo].join(' ').toLowerCase().includes(search.toLowerCase()));
+  let groups=[['',list]];
+  if(!['done','someday','tag','who','blocked'].includes(filter)){
+    const g={'Carried over':[],Today:[],Tomorrow:[],'This week':[],Later:[],Someday:[]};
+    list.forEach(t=>{
+      if(!t.due)return g.Someday.push(t);
+      if(isOver(t))return g['Carried over'].push(t);
+      const d=daysTo(t.due);
+      (d===0?g.Today:d===1?g.Tomorrow:d<7?g['This week']:g.Later).push(t);
+    });
+    groups=Object.entries(g).filter(([,rows])=>rows.length);
+  }
+  const titles={
+    all:['The ledger.','Every open line, in order of urgency.'],
+    today:['Today.','What actually needs to happen before bed.'],
+    upcoming:['Upcoming.','Future you’s problems, neatly arranged.'],
+    someday:['Someday.','No date, no pressure, no excuses later.'],
+    reminders:['Reminders.','Things that will tap you on the shoulder.'],
+    done:['Struck through.','A monument to your productivity.'],
+    tag:[`#${arg}`,'Filtered by tag.'],
+    who:[`Waiting on ${arg}.`,'Everything in their court.'],
+    blocked:['Blocked.','Stuck behind other lines. Clear those first.']
+  };
+  const [title,lede]=Object.hasOwn(titles,filter)?titles[filter]:titles.all;
+  const idx=(k,label)=>`<a href="#/tasks/${k}" class="${filter===k?'on':''}">${label}<sup>${lists[k].length}</sup></a>`;
+  main.innerHTML=`<div class="fade daybook">
+    <header class="db-head ledger-head">
+      <div class="db-meta">
+        <div class="eyebrow">Tasks &amp; reminders</div>
+        <h1 class="db-greet">${esc(title)}</h1>
+        <p class="db-sum">${esc(lede)}${filter==='who'&&list.length?` <button class="lbl" id="nudgeWho">nudge ${esc(arg)}</button>`:''}</p>
+      </div>
+      <input type="search" id="taskSearch" class="db-search" placeholder="search" value="${esc(search)}">
+    </header>
+    <nav class="index">
+      ${idx('all','All')}${idx('today','Today')}${idx('upcoming','Upcoming')}${idx('someday','Someday')}${idx('reminders','Reminders')}${lists.blocked.length?idx('blocked','Blocked'):''}${idx('done','Done')}
+    </nav>
+    ${folks.length||tags.length?`<nav class="index sub">
+      ${folks.map(p=>`<a href="#/tasks/who/${encodeURIComponent(p)}" class="${filter==='who'&&arg===p?'on':''}">${avatar(p)}${esc(p)}</a>`).join('')}
+      ${tags.map(g=>`<a href="#/tasks/tag/${encodeURIComponent(g)}" class="${filter==='tag'&&arg===g?'on':''}">#${esc(g)}</a>`).join('')}
+    </nav>`:''}
+    <div id="taskList" class="page-lines">
+      ${filter!=='done'?writeLine('Write a line… e.g. “Review PR fri 2pm !! @Justas ~30m #work”')+syntaxHint:''}
+      ${list.length?groups.map(([name,rows])=>(name?chap('\u00a7',name,plural(rows.length,'line'),name==='Carried over'?'late':''):'')+rows.map(taskRow).join('')).join('')
+        : `<p class="blank">${filter==='done'?'Nothing struck through yet. The first tick is the hardest.':'All clear. Enjoy it; it won’t last.'}</p>`}
+    </div>
+    ${filter==='done'&&list.length?'<p><button class="btn danger" id="clearDone">Clear completed</button></p>':''}
+  </div>`;
+  $('#taskSearch').oninput=e=>{
+    const caret=e.target.selectionStart;
+    viewTasks(filter,arg);
+    $('#taskSearch').focus();
+    $('#taskSearch').setSelectionRange(caret,caret);
+  };
+  $('#nudgeWho')?.addEventListener('click',()=>nudge(arg));
+  $('#clearDone')?.addEventListener('click',()=>{
+    db.tasks=open;
+    save();render();
+    toast('Cleared',plural(lists.done.length,'task')+' swept away.',undo(()=>db.tasks.push(...lists.done)));
+  });
+  if(filter!=='done')bindQuickAdd();
+  bindTaskList($('#taskList'));
 }
-function newNote(){
- const [,view,book]=location.hash.split('/');
- const notebookId=view==='notebooks'&&db.notebooks.some(b=>b.id===book)?book:INBOX;
- const id=uid();
- db.notes.unshift({id,notebookId,title:'Untitled',body:'',tags:[],created:Date.now(),updated:Date.now()});
- save();previewMode=false;
- location.hash='#/'+(view==='notebooks'?'notebooks/'+notebookId:'notes')+'/'+id;
- setTimeout(()=>$('#noteTitle')?.select(),30);
+
+const writeLine = ph => `<div class="write"><span class="ln-time">new</span><span class="w-dot"></span><input type="text"
+  id="quickInput" placeholder="${ph}" autocomplete="off">
+    <span class="w-when">
+      <label class="w-f"><input type="date" id="qDate"></label>
+      <label class="w-f"><input type="time" id="qTime"></label>
+      <button type="button" class="w-clr" id="qClr" title="Clear" hidden>×</button></span></div>
+    <div class="parse" id="parsePreview"></div>`;
+function bindQuickAdd(){
+  const input=$('#quickInput'), prev=$('#parsePreview'), qd=$('#qDate'), qt=$('#qTime'), clear=$('#qClr');
+  const withFields=p=>{
+    if(!qd.value&&!qt.value)return p;
+    let d=qd.value?new Date(qd.value+'T00:00'):startOfDay(p.due||new Date());
+    if(qt.value){const [h,m]=qt.value.split(':'); d.setHours(+h,+m,0,0)}
+    else if(p.due){const o=new Date(p.due); d.setHours(o.getHours(),o.getMinutes(),0,0)}
+    else d.setHours(9,0,0,0);
+    if(!qd.value&&d<new Date())d=new Date(d.getTime()+DAY);
+    return {...p,due:d.getTime(),end:null};
+  };
+  input.oninput=()=>{
+    if(!input.value.trim()){prev.innerHTML='';return}
+    const p=withFields(parseQuick(input.value));
+    prev.innerHTML=`<span class="muted">→</span> <strong>${esc(p.text||'…')}</strong>`+
+      (p.due?`<span class="pill p-due remind">${esc(fmtWhen(p.due))}</span>`:'<span class="pill p-tag">no date</span>')+
+      (p.pri>1?`<span class="pill p-pri${p.pri}">${p.pri===3?'High':'Medium'}</span>`:'')+
+      (p.who?`<span class="pill p-who">${avatar(p.who)}waiting on ${esc(p.who)}</span>`:'')+
+      (p.repeat?`<span class="pill p-tag">↻ ${REPEATS[p.repeat]}</span>`:'')+
+      (p.est?`<span class="pill p-tag">◷ ${DUR(p.est)}</span>`:'')+
+      p.tags.map(g=>`<span class="pill p-tag">#${esc(g)}</span>`).join('');
+  };
+  const sync=()=>{clear.hidden=!qd.value&&!qt.value;input.oninput()};
+  qd.onchange=qt.onchange=sync;
+  clear.onclick=()=>{
+    for(const el of [qd,qt]){el.value='';el.dispatchEvent(new Event('change',{bubbles:true}))}
+    sync();input.focus();
+  };
+  input.onkeydown=e=>{
+    if(e.key!=='Enter'||e.isComposing||!input.value.trim())return;
+    const p=withFields(parseQuick(input.value));
+    if(!p.text)return toast('Hmm','A task needs words, not just vibes.');
+    db.tasks.push(makeTask(p));
+    save();render();$('#quickInput')?.focus();
+    toast('Added',p.due?`${p.text} · ${fmtWhen(p.due)}`:p.text);
+  };
 }
+
+function lineTime(t){
+  if(t.done)return t.doneAt?hm(t.doneAt):'✓';
+  if(isBlocked(t))return '⛓';
+  if(!t.due)return '—';
+  const d=daysTo(t.due);
+  if(isOver(t))return d<0?`${-d}d late`:'late';
+  if(d===0)return hm(t.due);
+  if(d===1)return 'tmrw';
+  return new Date(t.due).toLocaleDateString([],d<7?{weekday:'short'}:{day:'numeric',month:'short'});
+}
+function marginNotes(t){
+  const m=[],bits=[];
+  if(t.end&&t.due)m.push(`<span class="mg mg-meet" style="--m:${Math.min(100,(t.end-t.due)/36e3)}%"><i></i>${hm(t.due).replace(' ','')}<b>→</b>${hm(t.end).replace(' ','')}<em>${durTxt(t.end-t.due)}</em></span>`);
+  if(t.who)m.push(`<span class="mg mg-who">${avatar(t.who)}<span><b>${esc(t.who)}</b>${t.nudged?' · nudged '+fmtAgo(t.nudged):''}</span></span>`);
+  blockersOf(t).forEach(b=>m.push(`<span class="mg mg-block">after <b>“${esc(b.text.length>40?b.text.slice(0,38)+'…':b.text)}”</b></span>`));
+  if(t.repeat)bits.push('↻ '+esc((REPEATS[t.repeat]||t.repeat).toLowerCase()));
+  if(t.est)bits.push('◷ '+DUR(t.est));
+  if(t.subs?.length)bits.push(`${t.subs.filter(s=>s.done).length}/${t.subs.length} steps`);
+  if(t.memo)bits.push('¶ '+esc(t.memo.length>30?t.memo.slice(0,28)+'…':t.memo));
+  if(bits.length)m.push(`<span class="mg">${bits.join(' · ')}</span>`);
+  return m.join('');
+}
+function taskRow(t){
+  const open=openTask===t.id;
+  const tags=t.tags.map(g=>`<a href="#/tasks/tag/${encodeURIComponent(g)}">#${esc(g)}</a>`);
+  if(t.noteId&&db.notes.some(n=>n.id===t.noteId))tags.push(`<a href="#/notes/${encodeURIComponent(t.noteId)}">↗ from a note</a>`);
+  return `<div class="task line pri${Number(t.pri)} ${t.done?'done':''} ${isBlocked(t)?'blocked':''} ${isOver(t)?'late':''} ${t.who&&!t.done?'waiting':''} ${open?'open':''}" data-id="${esc(t.id)}">
+    <span class="ln-time ${t.remind&&t.due&&!t.done?'remind':''}" title="${t.due?esc(fmtWhen(t.due)):'No date'}">${lineTime(t)}</span>
+    <input type="checkbox" class="check" ${t.done?'checked':''} aria-label="Complete">
+    <div class="ln-body">
+      <div class="t-text" title="Click to rewrite">${t.pri>1?`<em class="pri-mark">${'!'.repeat(t.pri-1)}</em>`:''}${esc(t.text)}</div>
+      ${tags.length?`<div class="ln-tags">${tags.join('')}</div>`:''}
+    </div>
+    <aside class="ln-margin">${marginNotes(t)}</aside>
+    <div class="t-actions">
+      ${t.due?`<button class="lbl ${t.remind?'on':''}" data-act="bell" title="Toggle reminder">${t.remind?'bell on':'bell'}</button>`:''}
+      ${t.due&&!t.done?'<button class="lbl" data-act="snooze" title="Snooze 1 hour">+1h</button>':''}
+      <button class="lbl ${open?'on':''}" data-act="open" title="Edit details">${open?'close':'edit'}</button>
+      <button class="lbl danger" data-act="del" title="Delete">×</button>
+    </div>${open?taskDrawer(t):''}</div>`;
+}
+
+function taskDrawer(t){
+  const deps=(t.blockedBy||[]).map(taskById).filter(Boolean);
+  const pickable=db.tasks.filter(x=>x!==t&&!x.done&&!deps.includes(x)&&!x.blockedBy?.includes(t.id));
+  return `<div class="t-drawer">
+    <datalist id="peopleList">${people().map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
+    <label class="td-f td-wide"><span>Task</span><input name="text" value="${esc(t.text)}"></label>
+    <label class="td-f"><span>Due</span><input type="datetime-local" name="due" value="${t.due?toLocalInput(t.due):''}"></label>
+    <div class="td-f"><span>Priority</span><div class="td-seg">${[1,2,3].map(p=>`<button type="button" data-pri="${p}" class="${t.pri===p?'on':''} pr${p}">${['Low','Medium','High'][p-1]}</button>`).join('')}</div></div>
+    <label class="td-f"><span>Repeat</span><select name="repeat"><option value="">Never</option>${Object.entries(REPEATS).map(([k,v])=>`<option value="${k}" ${t.repeat===k?'selected':''}>${v}</option>`).join('')}</select></label>
+    <label class="td-f"><span>Estimate (min)</span><input type="number" min="0" step="5" name="est" value="${esc(t.est||'')}" placeholder="30"></label>
+    <label class="td-f"><span>Waiting on</span><input name="who" list="peopleList" placeholder="Someone, e.g. Justas" value="${esc(t.who)}" autocomplete="off"></label>
+    <label class="td-f"><span>Tags</span><input name="tags" value="${esc(t.tags.map(g=>'#'+g).join(' '))}" placeholder="#work"></label>
+    <label class="td-f td-check"><input type="checkbox" name="remind" ${t.remind?'checked':''} ${t.due?'':'disabled'}><em>Remind me at the due time</em></label>
+    <div class="td-f td-wide"><span>Depends on</span>
+      <div class="td-chips">${deps.map(b=>`<span class="pill p-block ${b.done?'cleared':''}">${b.done?'✓':'⛓'} ${esc(b.text)}<button type="button" data-unblock="${esc(b.id)}" title="Remove dependency">×</button></span>`).join('')}
+      ${pickable.length?`<select name="block"><option value="">+ this can’t start until…</option>${pickable.map(x=>`<option value="${esc(x.id)}">${esc(x.text)}</option>`).join('')}</select>`:''}</div></div>
+    <div class="td-f td-wide"><span>Steps</span>
+      <div class="td-subs">${(t.subs||[]).map(s=>`<div class="td-sub ${s.done?'done':''}"><input type="checkbox" data-sub="${esc(s.id)}" ${s.done?'checked':''}><em>${esc(s.text)}</em><button type="button" data-delsub="${esc(s.id)}" title="Remove">×</button></div>`).join('')}
+      <input name="newsub" placeholder="Add a step and press Enter" autocomplete="off"></div></div>
+    <label class="td-f td-wide"><span>Notes</span><textarea name="memo" rows="2" placeholder="Context, links, the thing you’ll forget by Thursday…">${esc(t.memo)}</textarea></label>
+    <div class="td-foot"><span class="muted-i">${t.created?'Created '+fmtAgo(t.created):''}${t.nudged?' · nudged '+fmtAgo(t.nudged):''}</span>
+      <span><button type="button" class="lbl" data-act="dup">Duplicate</button><button type="button" class="lbl" data-act="tomorrow">Push to tomorrow</button><button type="button" class="btn" data-act="close">Done editing</button></span></div>
+  </div>`;
+}
+function drawerChange(el,t){
+  const v=el.value;
+  if(el.dataset.sub)t.subs.find(s=>s.id===el.dataset.sub).done=el.checked;
+  else switch(el.name){
+    case 'text': if(v.trim())t.text=v.trim();break;
+    case 'due':
+      t.due=v?new Date(v).getTime():null;
+      t.notified=false;
+      if(!t.due)t.remind=false;
+      else if(t.remind===false&&!t.dueSet)t.remind=true;
+      t.dueSet=true;break;
+    case 'repeat':t.repeat=v||null;break;
+    case 'est':t.est=Math.max(0,parseInt(v)||0)||null;break;
+    case 'who':t.who=v.trim().replace(/^@/,'').replace(/^\w/,c=>c.toUpperCase())||null;break;
+    case 'tags':t.tags=[...new Set(v.split(/[\s,]+/).map(g=>g.replace(/^#/,'').toLowerCase()).filter(Boolean))];break;
+    case 'remind':t.remind=el.checked;t.notified=false;break;
+    case 'memo':t.memo=v.trim()||null;break;
+    case 'block':if(v)t.blockedBy=[...new Set([...(t.blockedBy||[]),v])];break;
+    default:return;
+  }
+  save();render();
+}
+function copyTask(t){
+  return {...structuredClone(t),id:uid(),created:Date.now(),done:false,doneAt:null,notified:false};
+}
+function drawerClick(e,t){
+  const data=e.target.dataset;
+  if(data.pri)t.pri=+data.pri;
+  else if(data.unblock)t.blockedBy=t.blockedBy.filter(id=>id!==data.unblock);
+  else if(data.delsub)t.subs=t.subs.filter(s=>s.id!==data.delsub);
+  else if(data.act==='close')openTask=null;
+  else if(data.act==='tomorrow'){
+    const d=startOfDay(),when=t.due?new Date(t.due):null;
+    d.setDate(d.getDate()+1);
+    d.setHours(when?.getHours()??9,when?.getMinutes()??0);
+    t.due=d.getTime();t.notified=false;
+    toast('Pushed',t.text+' · '+fmtWhen(t.due));
+  }else if(data.act==='dup'){
+    const c=copyTask(t);
+    db.tasks.push(c);openTask=c.id;toast('Duplicated',c.text);
+  }else return;
+  save();render();
+}
+function nextDue(ts,rep){
+  const d=new Date(ts);
+  do{
+    if(rep==='monthly')d.setMonth(d.getMonth()+1);
+    else if(rep==='weekly')d.setDate(d.getDate()+7);
+    else{
+      d.setDate(d.getDate()+1);
+      if(rep==='weekdays')while(d.getDay()===0||d.getDay()===6)d.setDate(d.getDate()+1);
+    }
+  }while(d.getTime()<Date.now()-DAY);
+  return d.getTime();
+}
+function undo(fn){
+  const store=db;
+  return [{label:'Undo',fn:()=>{if(store===db){fn();save();render()}}}];
+}
+function completeTask(t,row){
+  t.done=!t.done;
+  t.doneAt=t.done?Date.now():null;
+  if(openTask===t.id)openTask=null;
+  if(!t.done){save();render();return}
+  let spawned;
+  if(t.repeat){
+    spawned=copyTask(t);
+    spawned.nudged=null;
+    spawned.due=nextDue(t.due??Date.now(),t.repeat);
+    spawned.subs?.forEach(s=>s.done=false);
+    db.tasks.push(spawned);
+  }
+  save();
+  row.classList.add('leaving');
+  const freed=db.tasks.filter(x=>!x.done&&x.blockedBy?.includes(t.id)&&!isBlocked(x));
+  const body=t.text+(spawned?' · next '+fmtWhen(spawned.due):'')+(freed.length?' · unblocked: '+freed.map(x=>x.text).join(', '):'');
+  toast(freed.length?'Dominoes falling.':DONE_QUIPS[Math.floor(Math.random()*DONE_QUIPS.length)],body,undo(()=>{
+    t.done=false;t.doneAt=null;
+    if(spawned)db.tasks=db.tasks.filter(x=>x!==spawned);
+  }));
+  setTimeout(()=>{if(row.isConnected)render()},280);
+}
+function editTask(t,label){
+  const input=document.createElement('input');
+  input.type='text';input.className='t-edit';
+  input.value=[t.text,...t.tags.map(g=>'#'+g)].join(' ');
+  label.replaceWith(input);input.focus();input.select();
+  input.onkeydown=e=>{
+    if(e.key==='Escape'){input.onblur=null;render()}
+    if(e.key==='Enter')input.blur();
+  };
+  input.onblur=()=>{
+    const v=input.value.trim();
+    if(v){
+      const p=parseQuick(v);
+      t.text=p.text||t.text;t.tags=p.tags;
+      if(p.due)Object.assign(t,{due:p.due,end:p.end,remind:true,notified:false});
+      if(v.includes('!'))t.pri=p.pri;
+      for(const k of ['who','est','repeat'])if(p[k])t[k]=p[k];
+      save();
+    }
+    render();
+  };
+}
+function nudge(name){
+  const tasks=db.tasks.filter(t=>!t.done&&t.who===name);
+  const msg=`Hi ${name}, quick nudge on: ${tasks.map(t=>t.text).join('; ')}. Thanks!`;
+  tasks.forEach(t=>t.nudged=Date.now());
+  save();render();
+  navigator.clipboard?.writeText(msg).then(()=>toast('Nudge copied',`Paste it to ${name}. Polite, but persistent.`),()=>toast('Nudged',msg));
+}
+function bindTaskList(root){
+  root.onchange=e=>{
+    const row=e.target.closest('.task');
+    if(row&&e.target.closest('.t-drawer'))drawerChange(e.target,taskById(row.dataset.id));
+  };
+  root.onkeydown=e=>{
+    if(e.key!=='Enter'||e.target.name!=='newsub'||!e.target.value.trim())return;
+    e.preventDefault();
+    const t=taskById(e.target.closest('.task').dataset.id);
+    (t.subs??=[]).push({id:uid(),text:e.target.value.trim(),done:false});
+    save();render();setTimeout(()=>$('[name=newsub]')?.focus(),20);
+  };
+  root.onclick=e=>{
+    const el=e.target,row=el.closest('.task');
+    if(el.dataset.nudge)return nudge(el.dataset.nudge);
+    if(!row)return;
+    const t=taskById(row.dataset.id);
+    if(el.closest('.t-drawer'))return drawerClick(e,t);
+    if(el.matches('.check'))return completeTask(t,row);
+    if(!t.done&&el.closest('.t-text'))return editTask(t,el.closest('.t-text'));
+    switch(el.dataset.act){
+      case 'open':
+        openTask=openTask===t.id?null:t.id;
+        render();
+        if(openTask)setTimeout(()=>$('.t-drawer [name=text]')?.focus(),20);
+        return;
+      case 'del':
+        db.tasks=db.tasks.filter(x=>x!==t);
+        toast('Deleted',t.text,undo(()=>db.tasks.push(t)));break;
+      case 'bell':t.remind=!t.remind;t.notified=false;break;
+      case 'snooze':
+        t.due=Date.now()+3600e3;t.remind=true;t.notified=false;
+        toast('Snoozed','See you in an hour.');break;
+      default:return;
+    }
+    save();render();
+  };
+}
+function viewToday() {
+  const sod = startOfDay().getTime();
+  const open = db.tasks.filter(t => !t.done);
+  const over = open.filter(t => isOver(t) && !t.who && !isBlocked(t)).sort(sortTasks);
+  const today = open.filter(t => isToday(t) && !isOver(t) && !t.who && !isBlocked(t)).sort(sortTasks);
+  const doneList = db.tasks.filter(t => t.done && t.doneAt >= sod).sort((a, b) => a.doneAt - b.doneAt);
+  const waiting = open.filter(t => t.who).sort(sortTasks);
+  const blocked = open.filter(t => isBlocked(t) && !t.who).sort(sortTasks);
+  const soon = open.filter(t => t.due && t.due >= sod + DAY && t.due < sod + 7 * DAY && !t.who && !isBlocked(t)).sort(sortTasks);
+  const onLine = db.tasks.filter(t => t.due && isToday(t));
+  const [q, who] = QUOTES[new Date().getDate() % QUOTES.length];
+  const now = new Date();
+  const load = [...over, ...today].reduce((m, t) => m + (t.est || 0), 0);
+  const total = over.length + today.length + doneList.length;
+  const byWho=Object.create(null);
+  for(const t of waiting)(byWho[t.who]??=[]).push(t);
+  const summary = over.length ? `${plural(over.length,'line')} carried over from before. No judgment. Okay, a little.`
+    : today.length ? `${plural(today.length,'line')} on today’s page${load>0?', about '+DUR(load)+' of work':''}. Very doable.`
+    : 'A blank page today. Suspicious, but we’ll allow it.';
+  main.innerHTML = `<div class="fade daybook">
+    <header class="db-head">
+      <div class="db-num">${String(now.getDate()).padStart(2, '0')}</div>
+      <div class="db-meta">
+        <div class="eyebrow">${now.toLocaleDateString([], { weekday: 'long' })} · ${now.toLocaleDateString([], { month: 'long', year: 'numeric' })}</div>
+        <h1 class="db-greet">${greeting()}</h1>
+        <p class="db-sum">${summary}</p>
+      </div>
+      <div class="db-tally" title="Done today out of today’s lines"><b>${doneList.length}</b><span>/${total}</span><em>struck</em></div>
+    </header>
+    ${dayLine(onLine)}
+    <div id="todayTasks" class="page-lines">
+      ${writeLine('Write a line… e.g. “Call Justas 3pm @Justas”')}
+      ${syntaxHint}
+      ${over.length ? chap('§', 'Carried over', plural(over.length, 'line'), 'late') + over.map(taskRow).join('') : ''}
+      ${chap('§', 'Today', today.length ? plural(today.length, 'line') : 'nothing pressing')}
+      ${today.map(taskRow).join('')}
+      ${doneList.map(taskRow).join('')}
+      ${!today.length && !doneList.length ? `<p class="blank">The page is blank. Write something in, or enjoy the quiet.</p>` : ''}
+      ${Object.entries(byWho).map(([p, ts]) => chap(avatar(p), esc(p), `<button class="lbl" data-nudge="${esc(p)}">nudge ${esc(p)}</button>`, 'who') + ts.map(taskRow).join('')).join('')}
+      ${blocked.length ? chap('⛓', 'Blocked', 'waiting on other lines', 'blk') + blocked.map(taskRow).join('') : ''}
+      ${soon.length ? chap('→', 'Later this week', plural(soon.length, 'line'), 'soon') + soon.map(taskRow).join('') : ''}
+    </div>
+    <footer class="colophon">“${esc(q)}” <span>— ${esc(who)}</span></footer>
+  </div>`;
+  bindQuickAdd();
+  bindTaskList($('#todayTasks'));
+  for(const dot of $$('.dl-t'))dot.setAttribute('aria-label',dot.dataset.tip);
+}
+
+const NOTE_COLORS = 6;
+const nbById = id => db.notebooks.find(b => b.id === id);
+const notesIn = id => db.notes.filter(n => n.notebookId === id);
+const lastTouched = list => list.reduce((m,n) => Math.max(m,n.updated),0);
+const pad2 = n => String(n).padStart(2,'0');
+function roman(n) {
+  let s = '';
+  for (const [value,mark] of [[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']])
+    while (n >= value) { s += mark; n -= value; }
+  return s;
+}
+const volOf = b => 'Vol. ' + roman(db.notebooks.indexOf(b)+1);
+function checkStats(body) {
+  const m = body.match(/^\s*[-*]\s+\[([ x])\]/gim) || [];
+  return {total:m.length, done:m.filter(x => /x/i.test(x)).length};
+}
+function mentions(body) {
+  return [...new Set([...body.matchAll(/(?:^|\s)@([\p{L}][\p{L}\w.-]*)/gu)].map(m => m[1].replace(/^\w/,c => c.toUpperCase())))];
+}
+function viewNotebooks() {
+  const books = db.notebooks;
+  page.innerHTML = `<div class="fade"><header class="page"><div class="eyebrow">Notebooks</div><h1>The shelf.</h1>
+    <p class="lede">${plural(books.length,'volume')}, ${plural(db.notes.length,'page')}. Every thought filed somewhere, eventually.</p></header>
+    <div class="shelf-grid cat">${books.map(b => {
+      const ns = notesIn(b.id).sort((a,b) => (b.updated||0)-(a.updated||0)), last = lastTouched(ns);
+      return `<a class="cover spine-${b.spine}" href="#/notebooks/${esc(b.id)}">
+        <div class="plate"><div class="vol">${volOf(b)}</div><div class="cn">${esc(b.name)}</div>
+        ${b.blurb ? `<div class="cb">${esc(b.blurb)}</div>` : ''}
+        <ul class="nb-peek">${ns.slice(0,3).map(n => `<li>${esc(n.title || 'Untitled')}</li>`).join('') || '<li class="empty">No pages yet — open it and start one.</li>'}</ul></div>
+        <div class="cm"><b>${pad2(ns.length)}</b> ${ns.length===1?'page':'pages'}${last?' · '+fmtAgo(last):''}</div></a>`;
+    }).join('')}
+    <div class="cover blank"><div class="vol">Vol. ${roman(books.length+1)}</div>
+    <input type="text" id="newNbInput" placeholder="Name a new notebook" autocomplete="off"><div class="cm">Enter to bind it.</div></div></div></div>`;
+  $('#newNbInput').onkeydown = e => {
+    if (e.key !== 'Enter') return;
+    const name = e.target.value.trim();
+    if (!name) return toast('Hmm','A notebook needs a name. Even “Misc” counts.');
+    const b = {id:uid(), name, blurb:'', spine:books.length%SPINES, created:Date.now()};
+    books.push(b); save();
+    toast('Bound',`${volOf(b)}: ${name}. Fresh pages, no pressure.`);
+    location.hash = '#/notebooks/'+b.id;
+  };
+}
+function deleteNotebook(b) {
+  if (b.id === INBOX) return;
+  const moved = notesIn(b.id), index = db.notebooks.indexOf(b);
+  if (!confirm(`Delete “${b.name}”? ${moved.length ? plural(moved.length,'note')+' will move to “'+nbById(INBOX).name+'”.' : 'It’s empty anyway.'}`)) return;
+  moved.forEach(n => n.notebookId = INBOX);
+  db.notebooks.splice(index,1); save();
+  location.hash = '#/notebooks';
+  toast('Notebook unbound', moved.length ? plural(moved.length,'note')+' rehomed in Loose pages.' : 'Gone without a trace.', undo(() => {
+    db.notebooks.splice(index,0,b);
+    moved.forEach(n => n.notebookId = b.id);
+    location.hash = '#/notebooks/'+b.id;
+  }),6000);
+}
+function newNote(nbId) {
+  const [, view, a] = location.hash.split('/');
+  if (typeof nbId !== 'string') nbId = view === 'notebooks' && nbById(a) ? a : INBOX;
+  const n = { id: uid(), notebookId: nbId, title: '', body: '', tags: [], pinned: false, created: Date.now(), updated: Date.now() };
+  db.notes.push(n); save(); previewMode = false;
+  location.hash = view === 'notes' ? `#/notes/${n.id}` : `#/notebooks/${nbId}/${n.id}`;
+  setTimeout(() => $('#noteTitle')?.focus(), 30);
+}
+
+function noteItem(n,i,base,selected,book) {
+  const ck = checkStats(n.body);
+  return `<a class="note-item ${selected?'on':''} ${n.pinned?'pinned':''}" href="${esc(base+n.id)}" style="--nc:var(--nc${n.color??0})">
+    <span class="ni">${pad2(i+1)}</span><div class="nt">${esc(n.title||'Untitled')}</div>
+    <div class="ns">${esc(n.body.replace(/[#*>\`\-\[\]]/g,'').slice(0,140))||'<em>Empty, full of potential.</em>'}</div>
+    ${ck.total?`<div class="n-prog"><span style="width:${100*ck.done/ck.total}%"></span></div>`:''}
+    <div class="nm">${book?'':`<span class="vol-tag">${esc(nbById(n.notebookId)?.name)}</span> · `}${fmtAgo(n.updated)}${n.tags.length?' · '+esc(n.tags.map(t=>'#'+t).join(' ')):''}${ck.total?` · ${ck.done}/${ck.total} ✓`:''}${mentions(n.body).map(avatar).join('')}</div></a>`;
+}
+function viewNotes(id,nbId) {
+  const book = nbById(nbId);
+  if (nbId && !book) { location.hash = '#/notebooks'; return; }
+  const pool = book ? notesIn(book.id) : db.notes;
+  const raw = $('#noteSearch')?.value || '', q = raw.toLowerCase();
+  const notes = pool.filter(n => (n.title+' '+n.body+' '+n.tags.join(' ')).toLowerCase().includes(q))
+    .sort((a,b) => (b.pinned-a.pinned)||(b.updated-a.updated));
+  const note = pool.find(n => n.id === id) || (!id && notes[0]) || null;
+  const base = book ? `#/notebooks/${book.id}/` : '#/notes/';
+  if (!id && note) history.replaceState(null,'',base+note.id);
+  const rerender = () => viewNotes(note?.id,book?.id);
+  page.innerHTML = `<div class="fade life notes-v2">
+    <header class="page ${book?'book spine-'+book.spine:''}">${book ? `
+      <div class="eyebrow"><a href="#/notebooks" class="crumb">Notebooks</a> / ${volOf(book)}</div>
+      <input type="text" class="h1-input" id="nbName" value="${esc(book.name)}" aria-label="Notebook name">
+      <input type="text" class="lede-input" id="nbBlurb" value="${esc(book.blurb)}" placeholder="Add a one-line description. Or don’t; mystery is fine.">
+      <div class="page-actions"><span class="swatches">${Array.from({length:SPINES},(_,i)=>`<button class="swatch spine-${i} ${book.spine===i?'on':''}" data-spine="${i}" title="Cover colour"></button>`).join('')}</span>
+      ${book.id===INBOX?'':'<button class="lbl danger" id="delNb">Delete notebook</button>'}</div>` :
+      `<div class="eyebrow">Notes</div><h1>All notes.</h1><p class="lede">Every page from every notebook, spread out on one desk.</p>`}</header>
+    <div class="notes-layout"><div><div style="display:flex;gap:8px;margin-bottom:12px">
+    <input type="search" id="noteSearch" placeholder="Search ${book?'this notebook':'notes'}  ( / )" value="${esc(raw)}">
+    <button class="btn" id="newNote" title="New note (N)">New</button></div>
+    <div class="note-list">${notes.map((n,i)=>noteItem(n,i,base,n===note,book)).join('') ||
+      `<div class="empty"><div class="big">${q?'No matches.':book?'Blank pages.':'No notes.'}</div>${q?'Try fewer, braver words.':'Press N to write the first one.'}</div>`}</div></div>
+    ${note?editorHtml(note):'<div class="editor"><div class="empty" style="margin:auto"><div class="big">A blank page.</div>The most intimidating thing in the world. Press <kbd>N</kbd>.</div></div>'}</div></div>`;
+  if (book) {
+    $('#nbName').oninput = e => { if(e.target.value.trim()){ book.name=e.target.value.trim(); save(); } };
+    $('#nbName').onblur = e => e.target.value=book.name;
+    $('#nbBlurb').oninput = e => { book.blurb=e.target.value.trim(); save(); };
+    for (const btn of $$('.swatch',page)) btn.onclick = () => { book.spine=+btn.dataset.spine; save(); rerender(); };
+    if ($('#delNb')) $('#delNb').onclick = () => deleteNotebook(book);
+  }
+  $('#noteSearch').oninput = e => {
+    const pos=e.target.selectionStart;
+    rerender(); $('#noteSearch').focus(); $('#noteSearch').setSelectionRange(pos,pos);
+  };
+  $('#newNote').onclick = () => newNote(book?.id || INBOX);
+  if (note) bindEditor(note,book,rerender);
+}
+
+function editorHtml(n) {
+  const words = (n.body.match(/\S+/g) || []).length;
+  const ck = checkStats(n.body), who = mentions(n.body);
+  const linked = db.tasks.filter(t => t.noteId === n.id);
+  return `<div class="editor ${previewMode ? 'reading' : 'writing'}" style="--nc:var(--nc${n.color ?? 0})">
+    <div class="bar">
+      <span class="status" id="saveStatus">${previewMode ? 'Reading' : 'Editing'} · saved ${fmtAgo(n.updated)}</span>
+      <span class="bar-actions">
+        <span class="n-colors">${Array.from({ length: NOTE_COLORS }, (_, i) => `<button class="n-color ${(n.color ?? 0) === i ? 'on' : ''}" data-color="${i}" style="--nc:var(--nc${i})" title="Paper colour"></button>`).join('')}</span>
+        <select class="nb-select" id="nbSelect" title="Filed in">
+          ${db.notebooks.map(b => `<option value="${esc(b.id)}" ${b.id === n.notebookId ? 'selected' : ''}>${esc(volOf(b))} · ${esc(b.name)}</option>`).join('')}
+        </select>
+        <button class="lbl ${n.pinned ? 'on' : ''}" id="pinBtn" title="Keep at the top">${n.pinned ? 'Pinned' : 'Pin'}</button>
+        <button class="lbl edit-toggle ${previewMode ? '' : 'on'}" id="previewBtn" title="Ctrl+E">${previewMode ? '✎ Edit' : 'Read'}</button>
+        <button class="lbl" id="toTasks" title="Turn unchecked items into tasks">To tasks</button>
+        <button class="lbl danger" id="delNote">Delete</button>
+      </span>
+    </div>
+    ${ck.total ? `<div class="n-stamp" title="${ck.done} of ${ck.total} ticked"><b>${ck.done}</b>/${ck.total} ticked</div>` : ''}
+    <input type="text" class="title" id="noteTitle" placeholder="Untitled masterpiece" value="${esc(n.title)}">
+    <input type="text" class="tags" id="noteTags" placeholder="#add #tags" value="${esc(n.tags.map(t => '#' + t).join(' '))}">
+    ${who.length ? `<div class="n-people">Mentions ${who.map(p => `<a class="pill p-who" href="#/tasks/who/${encodeURIComponent(p)}">${avatar(p)}${esc(p)}</a>`).join('')}</div>` : ''}
+    ${previewMode ? `<div class="preview" id="preview" title="Double-click to edit">${md(n.body) || '<p class="muted-i">Nothing here yet. Double-click to start writing.</p>'}</div>`
+                 : `<textarea class="body" id="noteBody" placeholder="Start typing. Markdown works: # heading, **bold**, - [ ] checklist, @Justas to mention someone…">${esc(n.body)}</textarea>`}
+    ${linked.length ? `<div class="n-linked"><h4>Tasks born here</h4>${linked.map(t => `<a href="#/tasks/all" class="${t.done ? 'done' : ''}"><i>${t.done ? '✓' : '○'}</i>${esc(t.text)}${t.who ? avatar(t.who) : ''}</a>`).join('')}</div>` : ''}
+    <div class="foot"><span id="wc">${plural(words, 'word')} · ~${Math.max(1, Math.round(words / 220))} min read</span><span>Created ${new Date(n.created).toLocaleDateString()}</span></div>
+  </div>`;
+}
+
+function bindEditor(n,book,rerender) {
+  function touch() {
+    n.updated = Date.now(); save();
+    $('#saveStatus').textContent = 'Saved · just now';
+    const title = $('.note-item.on .nt');
+    if (title) title.textContent = n.title || 'Untitled';
+  }
+  $('#noteTitle').oninput = e => { n.title=e.target.value; touch(); };
+  $('#noteTags').onkeydown = e => { if(e.key==='Enter') e.target.blur(); };
+  $('#noteTags').onchange = e => {
+    n.tags = [...new Set(e.target.value.split(/[\s,]+/).map(t => t.replace(/^#/,'').toLowerCase()).filter(Boolean))];
+    touch(); rerender();
+  };
+  const body = $('#noteBody');
+  if (body) {
+    body.oninput = () => {
+      n.body = body.value; touch();
+      const w = (n.body.match(/\S+/g)||[]).length;
+      $('#wc').textContent = `${plural(w,'word')} · ~${Math.max(1,Math.round(w/220))} min read`;
+    };
+    body.onkeydown = e => {
+      if (e.key !== 'Enter') return;
+      const before = body.value.slice(0, body.selectionStart);
+      const line = before.split('\n').pop();
+      const m = line.match(/^(\s*[-*]\s+(\[[ x]\]\s+)?)(.*)$/i);
+      if (!m) return;
+      e.preventDefault();
+      if (!m[3].trim()) body.setRangeText('', body.selectionStart - line.length, body.selectionStart, 'end');
+      else body.setRangeText('\n' + m[1].replace(/\[x\]/i, '[ ]'), body.selectionStart, body.selectionEnd, 'end');
+      body.dispatchEvent(new Event('input'));
+    };
+  } else {
+    $('#preview').onchange = e => {
+      if (!e.target.matches('input[data-line]')) return;
+      const lines = n.body.split('\n'), i = +e.target.dataset.line;
+      lines[i] = lines[i].replace(/\[[ x]\]/i,e.target.checked?'[x]':'[ ]');
+      n.body = lines.join('\n'); touch(); rerender();
+    };
+    $('#preview').ondblclick = e => { if(!e.target.closest('a,input')) $('#previewBtn').click(); };
+  }
+  $('#previewBtn').onclick = () => {
+    previewMode = !previewMode; rerender();
+    if(!previewMode) setTimeout(()=>$('#noteBody')?.focus(),20);
+  };
+  for(const btn of $$('.n-color',page)) btn.onclick = () => { n.color=+btn.dataset.color; touch(); rerender(); };
+  $('#pinBtn').onclick = () => { n.pinned=!n.pinned; touch(); rerender(); };
+  $('#nbSelect').onchange = e => {
+    const from=n.notebookId, to=nbById(e.target.value);
+    n.notebookId=to.id; touch();
+    if(book) location.hash=`#/notebooks/${to.id}/${n.id}`;
+    else rerender();
+    toast('Refiled',`Now in ${volOf(to)}, ${to.name}.`,undo(()=>{
+      n.notebookId=from;
+      if(book) location.hash=`#/notebooks/${from}/${n.id}`;
+    }));
+  };
+  $('#delNote').onclick = () => {
+    const back=book?'#/notebooks/'+book.id:'#/notes';
+    db.notes.splice(db.notes.indexOf(n),1); save(); location.hash=back;
+    toast('Note deleted',n.title||'Untitled',undo(()=>{
+      db.notes.push(n); location.hash=back+'/'+n.id;
+    }),6000);
+  };
+  $('#toTasks').onclick = () => {
+    const items=[...n.body.matchAll(/^\s*[-*]\s+\[ \]\s+(.+)$/gm)].map(m=>m[1]);
+    if(!items.length) return toast('Nothing to convert','Add some “- [ ] item” lines first.');
+    for(const item of items) {
+      const p=parseQuick(item);
+      db.tasks.push({id:uid(),text:p.text,due:p.due,remind:!!p.due,pri:p.pri,tags:[...new Set([...p.tags,...n.tags])],
+        who:p.who,est:p.est,repeat:p.repeat,noteId:n.id,done:false,created:Date.now(),notified:false});
+    }
+    save(); rerender();
+    toast('Promoted',`${plural(items.length,'checklist item')} became real tasks. They grow up so fast.`,[{label:'View',fn:()=>location.hash='#/tasks/all'}]);
+  };
+}
+
 function mount(fn){
  main.innerHTML='<div class="fade">'+fn()+'</div>';
  const txn=$('form[data-add=transactions]');if(txn)txn.id='txnForm';
- if($('#body')){
-  preview();$('#body').hidden=previewMode;$('#preview').hidden=!previewMode;
-  $('[data-act=preview]').textContent=previewMode?'Write':'Preview';
- }
 }
-const viewToday=()=>mount(daybook),viewNotebooks=()=>mount(notes),viewNotes=()=>mount(notes);
 const viewCalendar=()=>mount(calendar),viewTravel=()=>travelScreen(),viewWatch=watchScreen,viewWatched=watchScreen;
 const viewAccounts=()=>mount(financeView),viewMoney=viewAccounts,viewAssets=viewAccounts,viewSubs=viewAccounts,viewCoupons=viewAccounts,viewPlate=viewAccounts;
-function viewTasks(filter,value){mount(()=>tasks(filter,value))}
 function makeTask(parsed){
  return {...parsed,id:uid(),created:Date.now(),remind:!!parsed.due,done:false,notified:false,blockedBy:[],subs:[]};
 }
@@ -431,23 +1036,6 @@ function addEntry(k,x,id){
  const [route,arg,sub]=bindRoute();
  if('amount' in x)x.amount=Number(x.amount);
  switch(k){
- case 'tasks':
- case 'quick':{
-  const parsed=parseQuick(x.name);
-  if(!parsed.text)return toast('Enter a task.');
-  if(k==='tasks'){
-   if(x.due)parsed.due=new Date(x.due+'T'+(x.time||'09:00')).getTime();
-   if(x.repeat!=='Never')parsed.repeat=x.repeat.toLowerCase();
-  }
-  db.tasks.push(makeTask(parsed));break;
- }
- case 'notes':{
-  const notebookId=route==='notebooks'?arg:INBOX;
-  db.notes.push({id:x.id,title:x.name,notebookId,body:'',tags:[],pinned:false,created:Date.now(),updated:Date.now()});
-  location.hash='#/'+(route==='notes'?'notes':'notebooks/'+arg)+'/'+x.id;
-  previewMode=false;break;
- }
- case 'notebooks':db.notebooks.push({...x,created:Date.now(),spine:db.notebooks.length%SPINES,blurb:''});break;
  case 'watch':
   if(x.cover&&!coverURL(x))return toast('Use an HTTP or HTTPS cover URL.');
   {
@@ -495,34 +1083,11 @@ function addEntry(k,x,id){
  save();render();toast('Added.');
 }
 
-function tasks(filter,sub){
- // STUB 03 tasks. Field names and filter rules pending the screen document.
- const matches=(t,k)=>({
-  all:true,today:day(t.due)===today(),upcoming:day(t.due)>today(),someday:!t.due,
-  reminders:t.remind||!!t.time,blocked:!!t.blocked,done:t.done,
-  tag:(Array.isArray(t.tags)?t.tags:String(t.tags||'').split(/,\s*/)).includes(sub),
-  who:t.who===sub
- })[k];
- const tabs=['all','today','upcoming','someday','reminders','blocked','done'];
- return title('Tasks & reminders','Tasks')+'<div class="tabs">'+tabs.map(k=>link('tasks/'+k,k)).join('')+'</div>'+
- quick+form('tasks',field('name','Task')+field('due','Due','date')+field('time','Time','time')+field('repeat','Repeat',['Never','Daily','Weekly','Monthly']))+
- list(db.tasks.map(task).filter(t=>matches(t,filter)),taskRow)
-}
 function calendar(){
  const start=addDays(today(),-((new Date(today()).getUTCDay()+6)%7));
  const entries=[...db.tasks.filter(t=>!t.done),...(db.meetings||[]),...db.subs,...db.accounts,...db.trips].map(x=>({...x,name:x.text||x.name||x.place,due:day(x.next||x.due||x.start)}));
  return title('Calendar · week '+Math.ceil((Date.parse(today())-Date.parse(today().slice(0,4)+'-01-01')+86400000)/604800000),'Calendar',entries.some(x=>x.due>=start&&x.due<=addDays(start,6))?'':'Suspiciously peaceful..')+
- Array.from({length:7},(_,i)=>{const d=addDays(start,i);return row(d,entries.filter(x=>x.due===d).map(x=>esc(x.name)).join(' · '))}).join('')
-}
-function notes(){
- const [route,arg,sub]=bindRoute();
- const records=db.notes.map(n=>({...n,name:n.title??n.name,nb:n.nb??n.notebookId,pin:n.pinned??n.pin}));
- if(route==='notebooks'&&!arg)return title('Notebooks','The shelf')+form('notebooks',field('name','Notebook').replace('<input','<input id="newNbInput"'),'New notebook')+'<div class="shelf-grid">'+db.notebooks.map((n,i)=>'<a class="cover spine-'+(Number(n.spine)%8)+'" href="#/notebooks/'+esc(n.id)+'"><span class="vol">Vol. '+String(i+1).padStart(2,'0')+'</span><span class="cn">'+esc(n.name)+'</span><span class="cb">'+esc(n.blurb)+'</span><span class="cm">'+records.filter(x=>x.nb===n.id).length+' notes</span></a>').join('')+'</div>';
- const nb=route==='notebooks'?db.notebooks.find(n=>n.id===arg):null;
- const current=records.find(n=>n.id===(nb?sub:arg));
- const prefix=nb?'notebooks/'+nb.id:'notes';
- const links=list(records.filter(n=>!nb||n.nb===nb.id).sort((a,b)=>+b.pin-+a.pin),n=>'<a href="#/'+prefix+'/'+esc(n.id)+'" class="note-item '+(n.pin?'pinned ':'')+(n===current?'on':'')+'"><div class="nt">'+esc(n.name)+'</div><div class="ns">'+esc(n.body)+'</div></a>');
- return title('Notes',nb?.name||'All notes',nb?.blurb)+form('notes',field('name','Title'),'New note')+'<div class="notes-layout"><div class="note-list">'+links+'</div>'+(current?'<div class="editor"><div class="bar-actions">'+button('pin:'+current.id,current.pin?'Unpin':'Pin')+button('convert:'+current.id,'To tasks')+button('preview','Preview')+'</div><input type="text" aria-label="Note title" id="noteTitle" value="'+esc(current.name)+'"><input type="text" class="tags" aria-label="Tags" placeholder="Tags" id="tags" value="'+esc(current.tags)+'"><textarea class="body" aria-label="Write" id="body">'+esc(current.body)+'</textarea><div class="preview" id="preview" hidden></div><div class="foot"><span id="count"></span><span class="status">'+esc(fmtAgo(current.updated))+'</span></div></div>':'')+'</div>'
+ Array.from({length:7},(_,i)=>{const d=addDays(start,i);return row(d,entries.filter(x=>x.due===d).map(x=>taskById(x.id)?`<a href="#/tasks/all" data-task-link="${esc(x.id)}">${esc(x.name)}</a>`:esc(x.name)).join(' · '))}).join('')
 }
 function coverURL(x){
  const raw=x.cover||x.poster||x.artworkUrl100?.replace('100x100','300x450')||x.image?.medium||
@@ -921,21 +1486,7 @@ function financeView(){const [route]=bindRoute();
  });
  return title(finance[route],heading,total)+form(route,nameField+fields)+list(items,x=>(route==='plate'?dish():route==='assets'&&x.emiTotal?ring(x.emiPaid,x.emiTotal):'')+row([x.name,x.kind,x.cycle,x.code,x.due,x.document,x.dish,x.feedback].filter(Boolean).join(' · '),(x.amount?money(x.amount):'')+(route==='plate'?button('star:'+x.id,x.star?'★ Favourite':'☆ Favourite'):'')));
 }
-function preview(){
- if(!$('#body'))return;
- const s=$('#body').value;
- $('#count').textContent=(s.match(/\S+/g)||[]).length+' words';
- $('#preview').innerHTML=md(s);
-}
-page.onchange=e=>{
- if(!e.target.matches('#preview [data-line]'))return;
- const body=$('#body'),lines=body.value.split('\n'),i=Number(e.target.dataset.line);
- lines[i]=lines[i].replace(/\[[ xX]\]/,e.target.checked?'[x]':'[ ]');
- body.value=lines.join('\n');
- body.dispatchEvent(new Event('input',{bubbles:true}));
-};
 page.oninput=e=>{
- const [,arg,sub]=bindRoute();
  if(e.target.id==='watchedInput'){
   for(const el of $$('#catalogCards article',page))el.hidden=!el.textContent.toLowerCase().includes(e.target.value.toLowerCase());
   return;
@@ -948,16 +1499,6 @@ page.oninput=e=>{
   page.querySelectorAll('[data-brand]').forEach(el=>el.hidden=!el.dataset.brand.toLowerCase().includes(e.target.value.trim().toLowerCase()));
   return;
  }
- if(e.target.closest('[data-add=quick]')){
-  $('.parse').innerHTML=e.target.value.trim()?chips(parseQuick(e.target.value)):'';
-  return;
- }
- if(!['body','tags','noteTitle'].includes(e.target.id))return;
- const note=db.notes.find(x=>x.id===(sub||arg));
- if(note){note[e.target.id==='noteTitle'?'title':e.target.id]=e.target.id==='tags'?e.target.value.split(',').map(t=>t.trim()).filter(Boolean):e.target.value;note.updated=Date.now();
- if(e.target.id==='noteTitle'&&$('.note-item.on .nt'))$('.note-item.on .nt').textContent=note.title;preview();save();
-  if($('#body')===e.target&&$('.note-item.on .ns'))$('.note-item.on .ns').textContent=note.body;
- }
 };
 
 page.onsubmit=e=>{
@@ -969,35 +1510,15 @@ page.onsubmit=e=>{
  addEntry(k,x,id);
 };
 page.onclick=e=>{
- if(!e.target.dataset.act)return;
+ if(e.target.dataset.taskLink)openTask=e.target.dataset.taskLink;
+ if(e.target.closest('.task.line')||!e.target.dataset.act)return;
  const [act,id]=e.target.dataset.act.split(':');
  const find=k=>db[k].find(x=>x.id===id);
- const w=db.watched.find(x=>x.id===id)||db.watchlist.find(x=>x.id===id),t=find('tasks');
+ const w=db.watched.find(x=>x.id===id)||db.watchlist.find(x=>x.id===id);
  switch(act){
- case 'preview':previewMode=!previewMode;render();return;
  case 'copy':{
   const apps=Array.isArray(db.apps)?db.apps:Object.values(db.apps).flat().flatMap(g=>g.apps);
   navigator.clipboard.writeText(apps.find(a=>a.id===id).code).then(()=>toast('Copied.'),()=>toast('Copy failed.'));return;
- }
- case 'mute':t.remind=!t.remind;t.notified=false;break;
- case 'done':
-  t.done=!t.done;t.doneAt=t.done?Date.now():null;
-  if(t.done)toast(DONE_QUIPS[Math.floor(Math.random()*DONE_QUIPS.length)],t.text||t.name);
-  if(t.done&&t.due&&t.repeat&&t.repeat!=='Never'){
-   const d=new Date(task(t).due),rep=t.repeat.toLowerCase();
-   if(rep==='monthly')d.setMonth(d.getMonth()+1);else d.setDate(d.getDate()+(rep==='weekly'?7:1));
-   if(rep==='weekdays')while([0,6].includes(d.getDay()))d.setDate(d.getDate()+1);
-   db.tasks.push({...t,id:uid(),done:false,doneAt:null,notified:false,due:d.getTime()});
-  }break;
- case 'pin':{const n=find('notes');n.pinned=!(n.pinned??n.pin);break}
- case 'convert':{
-  const note=find('notes');
-  const lines=(note.body.trim()||note.title||note.name).split('\n').filter(line=>line.trim());
-  for(const line of lines){
-   const text=line.replace(/^\s*[-*] (?:\[[ xX]\] )?/,'');
-   db.tasks.push({...makeTask(parseQuick(text)),done:/^\s*[-*] \[x\]/i.test(line)});
-  }
-  toast('Tasks created',String(lines.length));break;
  }
  case 'basket':{const item=db.grocery.items.find(x=>x.id===id);item.basket=!item.basket;break}
  case 'checkout':db.grocery.orders.unshift({id:uid(),name:db.grocery.items.filter(x=>x.basket).map(x=>x.name).join(', '),due:today()});db.grocery.items=db.grocery.items.filter(x=>!x.basket);break;
@@ -1032,7 +1553,8 @@ page.onclick=e=>{
   $('.brand').textContent='gentle summer.';
   const displayName=()=>{if(document.title.endsWith('Marginalia'))document.title=document.title.replace(/Marginalia$/,'gentle summer')};
   new MutationObserver(displayName).observe($('title'),{childList:true});
-  const FIN_VIEWS = ['accounts', 'money', 'subs', 'assets', 'coupons', 'vouchers', 'plate'];
+  $('#finNav [data-view="vouchers"]').parentElement.insertAdjacentHTML('afterend','<li><a href="#/referrals" data-view="referrals"><span>App savings</span></a></li>');
+  const FIN_VIEWS = ['referrals', 'accounts', 'money', 'subs', 'assets', 'coupons', 'vouchers', 'plate'];
   function setMode(mode) {
     document.body.dataset.mode = mode;
     $$('.mode a').forEach(a => a.classList.toggle('on', a.dataset.mode === mode));
@@ -1058,6 +1580,7 @@ page.onclick=e=>{
     else if (view === 'restaurants') window.viewRestaurants(main, db, save, a);
     else if (view === 'grocery') window.viewGrocery(main, db, save);
     else if (view === 'vault') window.viewVault(main, db, save);
+    else if (view === 'referrals') window.viewReferrals(main, db.referrals, a, {esc,uid,save,toast,today});
     else if (view === 'apps') window.viewApps(main, db, save, a);
     else if (view === 'travel') { try { viewTravel(a, b); } catch (err) { console.error(err); main.innerHTML = `<pre style="white-space:pre-wrap;color:#b3261e;padding:24px">${esc(err.stack || err)}</pre>`; } }
     else if (view === 'subs') viewSubs();
@@ -1193,7 +1716,7 @@ page.onclick=e=>{
     else if (k === 'b') { e.preventDefault(); location.hash = '#/notebooks'; setTimeout(() => $('#newNbInput')?.focus(), 30); }
     else if (k === 'w') { e.preventDefault(); if (!$('#watchInput')) location.hash = '#/watch/movie'; setTimeout(() => $('#watchInput')?.focus(), 30); }
     else if (k === 't') { e.preventDefault(); focusQuick(); }
-    else if (k === '/') { e.preventDefault(); ($('#watchedInput') || $('#txnForm [name=amount]') || $('#quickInput'))?.focus(); }
+    else if (k === '/') { e.preventDefault(); ($('#rfSearch') || $('#watchedInput') || $('#txnForm [name=amount]') || $('#quickInput'))?.focus(); }
     else if (e.key === '?') $('#helpDlg').showModal();
   });
 

@@ -2,7 +2,112 @@
 
 A personal notebook for tasks, notes, travel, watchlists and finances. The browser runs vanilla JavaScript. ASP.NET Core 10 serves the app and saves one shared document in SQLite.
 
-## Run locally
+## Start here for the handoff
+
+The application is called **gentle summer**. The solution, .NET namespace and local storage keys still use Marginalia. Keep those names stable so existing installations find their data.
+
+| If you want to… | Start here |
+| --- | --- |
+| Continue development | Branch from `main` and run the .NET project below. Commit source files only. |
+| Try the public client | [Open the hosted build](https://mattaparthikp.github.io/gentle-summer/). Its data stays in the current browser profile on that origin. |
+| Check the savings tracker | Open Finance → App savings. The original `#/referrals` URL remains valid. |
+| Back up an installation | Housekeeping → Export JSON. Keep this file outside the repository. |
+| Reproduce a release | Run `node build-public.mjs` from the root and test `dist` before publishing. |
+
+### What works and where to edit
+
+The first three screens in the planned 25-screen reconstruction are Today, Tasks and Notes with Notebooks. App savings is an additional feature. Several other routes are previews. A route rendering successfully does not mean its business rules are complete.
+
+| Route | Current scope | Main files under `Marginalia/wwwroot` |
+| --- | --- | --- |
+| `#/today` | Day timeline, overdue, waiting, blocked and upcoming chapters, quick capture, completion and Undo | `app.js` → `viewToday`, `daybook.css` |
+| `#/tasks/all` | Task filters, dates, priorities, mentions, estimates, repeats, dependencies, steps, reminders, clipboard nudges | `app.js` → `viewTasks`, `parseQuick`, `bindTaskList`, `life.css` and `daybook.css` |
+| `#/notebooks`, `#/notes` | Notebook shelf, tags, search, pinning, Markdown, interactive checklists and task links | `app.js` → `viewNotebooks`, `viewNotes` and `bindEditor`, `notes.css` |
+| `#/referrals` | Account-specific credits, subscriptions, passes, purchases and app-wide coupons | `apps.js` → `viewReferrals`, `apps.css`, routing in `app.js` |
+| `#/apps/bus` and `#/apps/hotel` | Travel catalogue, offer links, copied codes and local edits | First part of `apps.js`. Keep this separate from the personal savings records. |
+| `#/calendar`, watch, watched and travel | Partial week, catalogue and map experiences | `app.js`. Temporary shared layout rules also live in `calendar.css`. |
+| Cinemas, restaurants, grocery and vouchers | Partial entry and integration flows | Corresponding JS and CSS in the web root |
+| Accounts, money, subscriptions, assets, coupons and Plate | Finance previews. Automatic dues and full subscription rules remain incomplete. | `app.js` → `financeView`, `finance.css` and screen styles |
+| `#/vault` | Locked placeholder. Never store credentials or card data here. | `vault.js` |
+
+### Architecture and data flow
+
+- `Marginalia/Program.cs` starts the ASP.NET Core minimal API, creates the schema on first run, serves `wwwroot` and falls back to the SPA shell. `Marginalia/wwwroot/index.html` is the entry point. The hash selects the screen. Preserve the CSS and script order when integrating another screen.
+- `app.js` owns boot, settings, shortcuts, import/export, storage and routing. `render0` reads the hash, sets Life or Finance mode, calls the view and updates the sidebar. A view typically replaces the contents of `#main` and binds handlers. The app uses browser JavaScript with no bundler. Use the existing escaping helper for user text.
+- `styles.css` supplies paper, ink, surface, line, accent and typography variables for both themes. Prefer the existing page, button, card, label and picker patterns. Scope new rules to the screen. Shared selectors and keyframe names can affect other screens. Native form controls remain the source of truth for `pickers.js`.
+- `Data/Models.cs` and `Data/AppDbContext.cs` define storage. `Endpoints/ApiEndpoints.cs` serves the API. The UI reads and writes one JSON document in `AppState` under key `main`. Separate note, task and import endpoints use different tables. Do not use those endpoints to restore the SPA.
+- On local boot, the client reads `marginalia.v1` then requests `GET /api/state`. A successful server document takes precedence. A 204 initializes the server from the local state or samples. A failed initial request leaves the tab in local-only mode. Export changes before refreshing if the server was unavailable.
+- Local saves debounce for 150 ms. The client writes the browser cache before sending the entire JSON document to `PUT /api/state`. Writes queue within one tab. Other tabs observe browser storage events. There is no version check, conflict resolution or account isolation on the server. Avoid concurrent edits on separate devices.
+- `normalize` supplies defaults for older exports. Add optional fields with safe defaults, preserve unknown fields and read old data before assuming a collection exists. `EnsureCreatedAsync` does not upgrade an existing SQL schema. A relational change needs a migration and recovery plan.
+- The local database defaults to `Marginalia/marginalia.db`. Use the `ConnectionStrings__Marginalia` environment variable to point tests or a separate development instance at another SQLite file. Keep the database, WAL files, exports, environment variables, certificates, screenshots and downloaded photos out of Git.
+
+### App savings data contract
+
+`db.referrals[]` contains apps. Each app owns `accounts[]` and optional `coupons[]`. Each account owns `purchases[]`, opening `credit` and optional `credits[]` and `passes[]`. A purchase links to a coupon by `couponId` and a pass by `passId`. Balance and ride counts are derived from the linked purchases. Editing the offer must preserve the actual historical discount.
+
+| Quantity | Rule |
+| --- | --- |
+| Money | Integer paise internally. Display in INR. A percentage rate of 10% is stored as 1000 hundredths of a percent. |
+| Wallet left | Opening credit + later credits − wallet amounts used |
+| Purchase savings | Wallet used + coupon or other discount + actual pass discount |
+| Paid | Original purchase prices − purchase savings + pass fees |
+| Net savings | Purchase savings − pass fees |
+| Rides left | Ride limit − linked purchases. A blank limit allows unlimited rides. |
+| Eligibility | Start and expiry dates are inclusive. A coupon belongs to the app. A pass belongs to one account. |
+
+For a ₹750 fare with ₹200 wallet credit and ₹75 pass savings, the fare paid is ₹475. If the pass cost ₹99, all-in spending is ₹574 and net savings are ₹176. Credit received but still unused does not increase savings.
+
+### Suggested next work
+
+1. Agree on one screen per branch and use the status reports below to identify gaps. Replace the corresponding `STUB` sections incrementally. Preserve App savings when updating the Apps catalogue and preserve the shared mobile rules when replacing Calendar.
+2. For changes shared by Today and Tasks, test both screens. For note promotion, verify only unchecked lines become tasks and the backlink survives reload. For savings, test a second SIM and a second app.
+3. Before adding hosted sync, design sign-in, per-user data ownership, authorization on every API, durable storage, backups and conflict handling. Keep the current .NET service on loopback. Review the dependency warnings and CSS parity notes in [rebuild notes](rebuild-notes.md).
+4. Include routes tested, screenshots with fictional data, data shape changes and known limitations in each pull request. Never upload a real backup as a fixture.
+
+## Public deployment
+
+The public build runs entirely in the browser. It starts with empty collections, shows a browser-only notice, removes the local picker startup exception and omits the SQLite boot and save path. The build script copies only the shell and its referenced CSS and JS with content-based cache keys. A changed asset count or boot boundary needs review.
+
+Run from the repository root with a modern Node.js installation, Python 3 and the test prerequisites listed below.
+
+```sh
+node build-public.mjs
+node verify-public.mjs
+python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
+```
+
+Open [the static preview](http://127.0.0.1:8080/). Check that two separate browser profiles have independent entries and that reloading retains edits. Only the generated `dist` contents belong on the hosting branch. Never use the repository root, the project directory or a local database as the public web root.
+
+GitHub Pages uses the root of `gh-pages`. Pushing to `main` alone does not release a site update. After a reviewed merge, a maintainer can publish using a fresh worktree. The following commands assume the canonical repository is `origin` and the release branch already exists.
+
+```sh
+git fetch origin
+git switch main
+git pull --ff-only origin main
+node build-public.mjs
+node verify-public.mjs
+git worktree add --detach ../gentle-summer-release origin/gh-pages
+rsync -av --delete --exclude=.git --exclude=CNAME dist/ ../gentle-summer-release/
+git -C ../gentle-summer-release add -A
+git -C ../gentle-summer-release diff --cached --stat
+```
+
+Review the staged files, keep any configured `CNAME`, and check that no API, database or local state is included. Then release.
+
+```sh
+git -C ../gentle-summer-release commit -m "Publish tested browser client"
+git -C ../gentle-summer-release push origin HEAD:gh-pages
+git worktree remove ../gentle-summer-release
+```
+
+To roll back a release, revert the affected release commit on a branch based on the latest `origin/gh-pages`, review the diff and push the revert to `gh-pages`. Check HTTPS, the storage notice and a fresh browser profile after deployment. Domain DNS, mail routing and certificate provisioning are separate from the source branch.
+
+### Data boundaries
+
+A different browser, cleared site data, a switch from localhost to the hosted domain or a domain change can make existing entries unavailable. Export on the old origin first. Import only a trusted backup into a profile you intend to replace. Browser storage is readable by scripts on the same origin. It is unsuitable for secrets or sensitive financial records. The app still contacts external catalogue, image and mapping providers for selected features. See [integration details](04-integrations-status.md). There is no offline service worker.
+
+
+## Run locally with SQLite
 
 Install the .NET 10 SDK, then run these commands from the repository root.
 
@@ -37,9 +142,23 @@ git push -u origin feature/my-change
 
 Add new files by name before committing. Open a pull request against `mattaparthikp/gentle-summer` on `main`. Collaborators with write access can clone the original repository and skip the fork and upstream steps.
 
+## App savings
+
+Open [Finance → App savings](http://localhost:5182/#/referrals) or use the App savings link on Apps. Add an app and a separate account for each SIM. Use nicknames or the last four digits since your entries are part of the shared document, local cache and exported backups. Keep passwords and one-time codes out of this tracker.
+
+Each account has its own Credits and Subscriptions sections. Existing wallet totals carry over as opening credit, including any already spent. Use Add credit for each new referral, bonus or cashback. Credit history shows the source, amount and date. The available balance is opening credit plus new credits less wallet use across purchases.
+
+Use Add pass for a subscription. Record the fee, validity dates, discount per ride in rupees or percent, optional ride limit and terms. Each linked purchase uses one ride. Only passes valid on the purchase date with rides left are offered. Adjust the suggested discount for caps or exceptions. Deleting a purchase returns the ride and wallet credit. Paid includes pass fees. Net savings subtracts those fees from redeemed savings. No automatic renewal is assumed.
+
+ Log each purchase at the original price, with wallet credit used and any separate discount excluding the pass discount. An unused bonus stays in the wallet. Only redeemed credit and discounts count as savings. Edits and deletions recalculate totals. Purchases here do not create transactions in This month.
+
+Coupons belong to the app and can be saved before adding an account. Enter the code, optional terms and expiry date. The earliest expiry appears on the app card. Codes remain valid through the date shown. Mark used and Restore handle purchases recorded elsewhere. To log savings, select a coupon when recording a purchase and enter the actual discount including the coupon once. A linked coupon becomes available again if the purchase is deleted or the code is removed, provided it is still valid. Each code is treated as single-use per app.
+
+The custom App savings module is at the end of apps.js and apps.css. Preserve it and the Apps link when replacing the travel catalogue preview. The router adds the Finance link at startup.
+
 ## Current checkpoint
 
-See the [integration report](04-integrations-status.md) and [rebuild notes](rebuild-notes.md) for implemented behavior, upcoming screens and known issues. The picker startup exception is intentional for source parity. The older README under wwwroot describes a previous version.
+See the [Notes and notebooks report](03-notes-status.md), [Tasks report](03-tasks-status.md), [Today / Daybook report](03-today-daybook-status.md), [integration report](04-integrations-status.md) and [rebuild notes](rebuild-notes.md) for implemented behavior, upcoming screens and known issues. The picker startup exception is intentional for source parity. The older README under wwwroot describes a previous version.
 
 ## Browser checks
 
@@ -51,9 +170,16 @@ npx playwright install chromium
 cd Marginalia
 dotnet build
 node ../verify-pickers.mjs
+node ../verify-daybook.mjs
+node ../verify-tasks.mjs
+node ../verify-notes.mjs
+node ../verify-referrals.mjs
 node ../verify04.mjs
 node ../verify04-app.mjs
 node ../verify04-extra.mjs
+cd ..
+node build-public.mjs
+node verify-public.mjs
 ```
 
 The integration checks simulate external responses and use isolated test data.
