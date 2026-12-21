@@ -38,7 +38,7 @@ try{
  const polygon={type:'Polygon',coordinates:[[[1,1],[2,1],[2,2],[1,1]]]}
  await p.route(/^https:/,r=>{
   const u=new URL(r.request().url()),h=u.hostname,path=u.pathname
-  requests.push(u.href)
+  if(r.request().resourceType()!=='image')requests.push(u.href)
   const json=data=>r.fulfill({json:data,headers:{'access-control-allow-origin':'*'}})
   if(offline)return r.abort()
   if(h==='unpkg.com'){
@@ -69,23 +69,23 @@ try{
  await p.reload();await wait(350)
  assert.equal(requests.length,0)
  await go('watch/movie')
- await p.waitForSelector('a[href*="Rare"]',{state:"attached"})
+ await p.waitForFunction(()=>JSON.parse(localStorage.getItem('marginalia.v1')).watchlist[0].wiki?.includes('Rare'))
  await wait(300)
  assert(state.watchlist[1].poster.includes('Art.jpg'))
  await go('watch/tv')
- const search=async q=>{await p.fill('#watchInput',q);await p.waitForSelector('[data-hit]')}
+ const search=async q=>{await p.fill('#watchInput',q);await p.waitForSelector('.wf-item')}
  await search('Moon #tag')
- assert.equal(await p.textContent('[data-hit="0"]'),'Moonrise · tv')
- assert((await p.textContent('#lookResults')).includes('Kitsu title'))
+ assert.equal(await p.textContent('.wf-item.on .wf-t'),'Moonrise')
+ assert((await p.textContent('#wfind')).includes('Kitsu title'))
  const count=requests.length
  await search('MOON')
  assert.equal(requests.length,count)
  await p.press('#watchInput','Enter')
- await p.click('#catalogCards summary');await p.getByText(/Pilot/).waitFor()
+ await p.click('.wc-foot [data-act=open]');await p.waitForSelector('.ep[title*="Pilot"]')
  await wait(350);assert.deepEqual(state.watchlist.at(-1).eps,[[2,3,'Pilot','']])
  jikan=true;await go('watch/anime');await search('Anime')
- await p.click('[data-hit="0"]');await p.click('#catalogCards summary')
- await p.getByText(/First/).first().waitFor();await wait(350)
+ await p.click('.wf-item.on [data-add]');await p.click('.wc-foot [data-act=open]')
+ await p.waitForSelector('.ep[title*="First"]');await wait(350)
  assert.equal(state.watchlist.at(-1).eps.length,3)
  console.log('Catalogues, fallback, tags, cache, keyboard, posters and episode lists passed')
  await go('restaurants');await p.waitForSelector('.rs-map-off')

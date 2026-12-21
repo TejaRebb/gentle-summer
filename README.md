@@ -18,7 +18,7 @@ Use `https://gentlesummer.com` consistently. The old GitHub Pages address, local
 
 ### What works and where to edit
 
-The first four screens in the planned 25-screen reconstruction are Today, Tasks, Notes with Notebooks, and Calendar. App savings is an additional feature. Several other routes are previews. A route rendering successfully does not mean its business rules are complete.
+The first five screens in the planned 25-screen reconstruction are Today, Tasks, Notes with Notebooks, Calendar, and Watchlist. App savings is an additional feature. Several other routes are previews. A route rendering successfully does not mean its business rules are complete.
 
 | Route | Current scope | Main files under `Marginalia/wwwroot` |
 | --- | --- | --- |
@@ -28,7 +28,8 @@ The first four screens in the planned 25-screen reconstruction are Today, Tasks,
 | `#/referrals` | Account-specific credits, subscriptions, passes, purchases and app-wide coupons | `apps.js` → `viewReferrals`, `apps.css`, routing in `app.js` |
 | `#/apps/bus` and `#/apps/hotel` | Travel catalogue, offer links, copied codes and local edits | First part of `apps.js`. Keep this separate from the personal savings records. |
 | [`#/calendar`](https://gentlesummer.com/#/calendar) | Monday–Sunday schedule, next five tasks, overlapping meetings, reminder pins and half-hour bookings | `app.js` → `viewCalendar`, `calendar.css` |
-| Watch, watched and travel | Partial catalogue and map experiences | `app.js` and related styles |
+| [Watchlist](https://gentlesummer.com/#/watch/movie) | Five queues, catalogue lookup, posters, cinema bookings, priority, episode progress, ratings and Undo | `app.js` → `viewWatch`, `watch.css`, `watch-shelf.css`, `cin-book2.css` |
+| Watched and travel | Partial catalogue and map experiences | `app.js` and related styles |
 | Cinemas, restaurants, grocery and vouchers | Partial entry and integration flows | Corresponding JS and CSS in the web root |
 | Accounts, money, subscriptions, assets, coupons and Plate | Finance previews. Automatic dues and full subscription rules remain incomplete. | `app.js` → `financeView`, `finance.css` and screen styles |
 | `#/vault` | Locked placeholder. Never store credentials or card data here. | `vault.js` |
@@ -163,7 +164,7 @@ The custom App savings module is at the end of apps.js and apps.css. Preserve it
 
 ## Current checkpoint
 
-See the [Calendar report](03-calendar-status.md), [Notes and notebooks report](03-notes-status.md), [Tasks report](03-tasks-status.md), [Today / Daybook report](03-today-daybook-status.md), [integration report](04-integrations-status.md) and [rebuild notes](rebuild-notes.md) for implemented behavior, upcoming screens and known issues. The picker startup exception is intentional for source parity. The older README under wwwroot describes a previous version.
+See the [Watchlist report](03-watch-status.md), [Calendar report](03-calendar-status.md), [Notes and notebooks report](03-notes-status.md), [Tasks report](03-tasks-status.md), [Today / Daybook report](03-today-daybook-status.md), [integration report](04-integrations-status.md) and [rebuild notes](rebuild-notes.md) for implemented behavior, upcoming screens and known issues. The picker startup exception is intentional for source parity. The older README under wwwroot describes a previous version.
 
 ## Browser checks
 
@@ -179,6 +180,7 @@ node ../verify-daybook.mjs
 node ../verify-tasks.mjs
 node ../verify-notes.mjs
 node ../verify-calendar.mjs
+node ../verify-watch.mjs
 node ../verify-referrals.mjs
 node ../verify04.mjs
 node ../verify04-app.mjs

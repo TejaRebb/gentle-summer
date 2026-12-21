@@ -101,6 +101,13 @@
     d.subs.forEach(s => { s.start ??= s.created || s.next; s.trialEnd ??= null; });
     d.accounts ??= []; d.accounts.forEach(a => { a.history ??= []; a.spine ??= 0; });
     d.assets.forEach(a => { a.uses ??= []; a.spine ??= 0; });
+    d.watchlist.forEach(w=>{
+      w.title ||= w.name || 'Untitled';
+      delete w.epsLoading;
+      if(!Array.isArray(w.eps)||!w.eps.length)delete w.eps;
+      else w.eps=w.eps.filter(e=>Array.isArray(e)&&Number.isInteger(e[0])&&Number.isInteger(e[1]));
+      if(typeof w.booking==='string'&&w.booking)w.booking={at:w.booking};
+    });
     d.watched.forEach(x => { x.where ??= null; x.assetId ??= null; x.saved ??= 0; });
     if (!d.notebooks.some(b => b.id === INBOX)) d.notebooks.unshift({ id: INBOX, name: 'Loose pages', blurb: 'Where thoughts land before they find a home.', spine: 7, created: Date.now() });
     d.notebooks.forEach((b, i) => { delete b.emoji; b.spine ??= i % SPINES; b.blurb ??= ''; });
@@ -1095,7 +1102,7 @@ function mount(fn){
  main.innerHTML='<div class="fade">'+fn()+'</div>';
  const txn=$('form[data-add=transactions]');if(txn)txn.id='txnForm';
 }
-const viewTravel=()=>travelScreen(),viewWatch=watchScreen,viewWatched=watchScreen;
+const viewTravel=()=>travelScreen();
 const viewAccounts=()=>mount(financeView),viewMoney=viewAccounts,viewAssets=viewAccounts,viewSubs=viewAccounts,viewCoupons=viewAccounts,viewPlate=viewAccounts;
 function makeTask(parsed){
  return {...parsed,id:uid(),created:Date.now(),remind:!!parsed.due,done:false,notified:false,blockedBy:[],subs:[]};
@@ -1125,10 +1132,9 @@ function addEntry(k,x,id){
   if(x.cover&&!coverURL(x))return toast('Use an HTTP or HTTPS cover URL.');
   {
    const {hit,...fields}=x;
-   const item={...fields,title:x.name,kind:route==='watched'?'movie':arg||'movie',episode:+x.episodes,added:Date.now(),season:1,ownCover:!!x.cover,...hit};
+   const item={...fields,title:x.name,kind:'movie',episode:+x.episodes,added:Date.now(),season:1,ownCover:!!x.cover,...hit};
    if(x.cover)item.poster=x.cover;
-   if(route==='watched')db.watched.push({...item,watchedAt:Date.now(),count:1});
-   else {db.watchlist.push(item);if(item.kind!==arg)location.hash='#/watch/'+(item.kind==='animovie'?'anime':item.kind)}
+   db.watched.push({...item,watchedAt:Date.now(),count:1});
   }break;
  case 'trips':db.trips.push({...x,place:x.name});break;
  case 'grocery':db.grocery.items.push(x);break;
@@ -1151,7 +1157,11 @@ function addEntry(k,x,id){
  case 'visits':
   (db.visits??=[]).push({...x,parent:arg});db.txns??=[];
   addTxn({note:x.name,type:'out',cat:'Entertainment',amount:x.amount,cinemaId:arg,visitId:x.id});
-  db.watchlist.push({id:uid(),kind:'movie',title:x.name,booking:x.due});break;
+  {
+    let film=db.watchlist.find(w=>!w.rewatch&&w.title?.toLowerCase()===x.name.toLowerCase());
+    if(!film){film={id:uid(),kind:'movie',title:x.name,added:Date.now()};db.watchlist.push(film)}
+    film.booking={vid:x.id,cid:arg,cinema:db.cinemas.find(c=>c.id===arg)?.name,at:x.due,seats:x.seat,price:x.amount};
+  }break;
  case 'redeem':{
   const v=db.vouchers.find(v=>v.id===id);
   if(x.amount>+v.amount||x.amount<=0)return toast('Check the voucher balance.');
@@ -1301,6 +1311,7 @@ function coverURL(x){
  const raw=x.cover||x.poster||x.artworkUrl100?.replace('100x100','300x450')||x.image?.medium||
   x.images?.jpg?.image_url||x.posterImage?.medium||x.original?.source||x.thumbnail?.source||
   (x.commonsFile&&'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(x.commonsFile)+'?width=500');
+ if(/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(raw))return raw;
  try{const u=new URL(raw);return ['https:','http:'].includes(u.protocol)?u.href:''}catch{return ''}
 }
 function poster(x){
@@ -1418,6 +1429,7 @@ async function enrichTitle(w) {
       || pool.find(r => r.poster && norm(r.title) === norm(w.title));
     if (!hit) hit = await wikiLook(w).catch(() => null);
     if (!hit || !hit.poster) { w.noArt = Date.now(); save(); return false; }
+    if(w.ownCover||w.poster)return false;
     w.poster = hit.poster;
     ['year', 'genres', 'score', 'blurb', 'status', 'alt', 'runtime', 'epCount', 'wiki'].forEach(k => {
       const cur = w[k];
@@ -1452,30 +1464,392 @@ async function loadEps(w) {
     }
   } catch (err) { console.warn('Episodes unavailable', err); }
   delete w.epsLoading;
-  if (!w.eps) w.ext = null;
+  if (!w.eps?.length) { delete w.eps; w.ext = null; }
   save();
 }
-// STUB 03. Shared search and compact cards until the two watch screen documents arrive.
-function watchScreen(){
- const [route,arg='movie']=bindRoute(), log=route==='watched';
- const matches=k=>k===arg||(arg==='anime'&&k==='animovie');
- const items=log?[...db.watched,...db.watchlist.filter(w=>w.count&&!db.watched.some(x=>x.id===w.id))]:db.watchlist.filter(w=>matches(w.kind)&&!w.finished);
- mount(()=>title('Watchlist',log?'The log':'Watchlist')+'<div class="tabs">'+['movie','tv','anime'].map(k=>link('watch/'+k,k)).join('')+link('watched','Watched')+'</div>'+
- (log?'<input id="watchedInput" type="search" placeholder="Search watched" aria-label="Search watched">':'')+
+// Watchlist and the handoff to the Watched log.
+const KINDS = {
+  movie:['Movies','film','films'], tv:['Series','show','shows'],
+  anime:['Anime','anime','anime'], animovie:['Anime films','anime film','anime films'],
+  rewatch:['Rewatch','rewatch','rewatches']
+};
+const KTAG = {movie:['Film',''],tv:['Series',''],anime:['Anime','アニメ'],animovie:['Anime film','劇場版']};
+const isSeries = k => k==='tv'||k==='anime';
+const ek = ([s,n]) => `S${s}E${n}`;
+let openWatch = null;
+
+function parseWatch(raw,kind) {
+  let text=' '+raw+' ', rating=0, year=null;
+  for(const [pattern,k] of [[/\s#(animefilm|animemovie|animovie)\b/i,'animovie'],[/\s#anime\b/i,'anime'],[/\s#(tv|show|series)\b/i,'tv'],[/\s#(movie|film)\b/i,'movie']]){
+    if(pattern.test(text)){kind=k;text=text.replace(pattern,' ')}
+  }
+  text=text.replace(/\s([1-5])\s*\/\s*5(?=\s)/,(_,v)=>{rating=+v;return ' '})
+    .replace(/\s\(?((?:18|19|20)\d{2})\)?\s*$/,(_,v)=>{year=+v;return ''});
+  return {title:text.replace(/\s+/g,' ').trim(),year,rating,kind};
+}
+
+function prio(w) {
+  const why=[], d=w.added?Math.max(0,Math.floor((Date.now()-w.added)/DAY)):0, sc=+w.score||0;
+  let n=2;
+  if(w.aud===1){n+=2;why.push('crowd loved it')}
+  if(w.aud===-1){n-=2;why.push('crowd shrugged')}
+  if(sc>=6.5){n+=sc>=7.5?2:1;why.push('rated '+sc.toFixed(1))}
+  else if(sc&&sc<5.5){n--;why.push('rated '+sc.toFixed(1))}
+  if(+w.year>=new Date().getFullYear()-1){n++;why.push('still fresh')}
+  if(d>=30){n++;why.push('waiting '+d+' days')}
+  return {n:Math.max(1,Math.min(7,n)),why,d};
+}
+function crowdStrip2(w) {
+  const [cls,word]=w.aud===1?['hot','Must watch']:w.aud===-1?['cold','Skip?']:['meh','Maybe'];
+  const {n,why,d}=prio(w), days=plural(d,'day');
+  return `<div class="wc-aside wc-hype wcr ${cls}"><span class="wh-stamp">${word}</span>
+    <div class="wcr-hall" title="Priority ${n} of 7${why.length?' — '+why.join(', '):''}">
+      <div class="wcr-screen"></div><div class="wcr-row">${Array.from({length:7},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>
+      <span class="wcr-l">Priority</span></div>
+    ${w.added?`<div class="wcr-q" title="In your queue for ${days}"><b>${d}</b><small>${d===1?'day':'days'}</small></div>`:''}</div>`;
+}
+
+function migrateSeen(w) {
+  if(w.seen||!isSeries(w.kind))return;
+  w.seen={};
+  for(let e=1;e<=Math.min(5000,+w.episode||0);e++)w.seen[ek([w.season||1,e])]={at:w.added||Date.now(),r:0};
+}
+function epList(w) {
+  if(Array.isArray(w.eps)&&w.eps.length)return w.eps;
+  const last=+w.season||1,out=[],highest=new Map();
+  for(const k of Object.keys(w.seen||{})){
+    const [s,n]=k.slice(1).split('E').map(Number);
+    highest.set(s,Math.max(highest.get(s)||0,n));
+  }
+  for(let s=1;s<=last&&s<=5000;s++){
+    const hi=highest.get(s)||0, count=s===last?Math.max(w.mN||1,hi+1):hi;
+    for(let e=1;e<=count&&out.length<5000;e++)out.push([s,e,'','']);
+  }
+  return out;
+}
+function syncProgress(w) {
+  const last=Object.keys(w.seen).map(k=>k.slice(1).split('E').map(Number)).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).at(-1);
+  if(last)w.season=Math.max(w.season||1,last[0]);
+  w.episode=last?.[1]||0;
+}
+function dots(r=0,attr='r') {
+  return `<span class="dots" title="${attr==='er'?'Optional':r?r+' / 5':'Unrated'}">${[1,2,3,4,5].map(i=>`<button class="dot ${i<=r?'on':''}" data-${attr}="${i}" aria-label="${i} of 5"></button>`).join('')}</span>`;
+}
+function epDetail(w,e) {
+  const v=w.seen[ek(e)],pad=n=>String(n).padStart(2,'0');
+  return `<div class="wd-detail"><span class="wd-code">S${pad(e[0])}<i>·</i>E${pad(e[1])}</span>
+    <div class="wd-name"><b>${esc(e[2]||'Episode '+e[1])}</b>${e[3]?`<em>aired ${new Date(e[3]+'T00:00').toLocaleDateString([],{day:'numeric',month:'short',year:'numeric'})}</em>`:''}</div>
+    ${v?`${dots(v.r,'er')}<span class="wd-when">seen ${fmtAgo(v.at)}</span><button class="lbl" data-act="unsee">Unwatch</button>`:
+    '<button class="wc-go" data-act="see">Mark watched</button>'}</div>`;
+}
+function episodeDeck(w,list) {
+  const seasons=[...new Set(list.map(e=>e[0]))],sel=list.find(e=>ek(e)===w.sel);
+  return `<div class="wc-deck">${w.epsLoading?'<p class="wd-tip">Fetching the episode guide…</p>':''}
+    ${seasons.map(s=>{
+      const eps=list.filter(e=>e[0]===s),n=eps.filter(e=>w.seen[ek(e)]).length;
+      return `<div class="wd-season"><div class="wd-h"><span>${seasons.length===1&&w.kind==='anime'?'Episodes':'Season '+s}</span><em>${n} / ${eps.length}</em>
+        <span class="wd-bar"><i style="width:${100*n/eps.length}%"></i></span>
+        ${n<eps.length?`<button class="lbl" data-act="season-all" data-s="${s}">Mark season</button>`:'<span class="wd-done">done</span>'}</div>
+        <div class="wd-strip">${eps.map(e=>{
+          const key=ek(e),v=w.seen[key];
+          return `<button class="ep ${v?'seen':''} ${v?.r?'r'+v.r:''} ${key===w.sel?'sel':''}" data-ep="${key}" title="E${e[1]}${e[2]?' · '+esc(e[2]):''}">${e[1]}</button>`;
+        }).join('')}</div></div>`;
+    }).join('')}
+    ${!w.eps?'<div class="wd-manual"><button class="lbl" data-act="more-ep">+ Episode</button><button class="lbl" data-act="more-season">+ Season</button></div>':''}
+    ${sel?epDetail(w,sel):'<p class="wd-tip">Tap an episode to tick it off and open it. Ratings are optional. <kbd>Shift</kbd>-click marks everything up to that episode.</p>'}</div>`;
+}
+
+function posterOf(w,editable=false) {
+  const url=coverURL(w);
+  return `<span class="w-ph"><b>${esc(w.title)}</b>${w.year?`<i>${esc(w.year)}</i>`:''}</span>
+    ${url?`<img src="${esc(url)}" loading="lazy" referrerpolicy="no-referrer" alt="">`:''}
+    ${editable?`<button class="wc-cover" data-cover title="${url?'Replace cover':'Add your own cover'}">${url?'↻':'+'}</button>`:''}`;
+}
+async function pickCover(w) {
+  const file=document.createElement('input');
+  file.type='file';file.accept='image/*';
+  file.onchange=async()=>{
+    if(!file.files.length)return;
+    const url=URL.createObjectURL(file.files[0]);
+    try {
+      const img=new Image();img.src=url;await img.decode();
+      const canvas=document.createElement('canvas'),scale=Math.min(1,360/Math.max(img.width,img.height));
+      canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+      canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+      w.poster=canvas.toDataURL('image/jpeg',.82);delete w.cover;w.ownCover=true;
+      save();render();toast('Cover set',w.title+' looks the part now.');
+    } catch { toast('Hmm','That image would not load.'); }
+    finally { URL.revokeObjectURL(url); }
+  };
+  file.click();
+}
+
+function watchCard(w) {
+  const ser=isSeries(w.kind),list=ser?epList(w):[],open=ser&&openWatch===w.id;
+  const done=list.filter(e=>w.seen[ek(e)]).length,nx=list.find(e=>!w.seen[ek(e)]);
+  const rated=Object.values(w.seen||{}).filter(v=>v.r);
+  const avg=rated.length?(rated.reduce((a,v)=>a+v.r,0)/rated.length).toFixed(1):'';
+  const facts=[KTAG[w.kind][0],w.year,...(w.genres||[]).slice(0,2),w.runtime&&w.runtime+' min',!ser&&w.epCount&&w.epCount+' eps',w.score&&'★ '+(+w.score).toFixed(1)].filter(Boolean).join(' · ');
+  const live=w.status&&!['Ended','Finished Airing'].includes(w.status);
+  const toggle=ser?'data-act="open"':'';
+  return `<article class="wcard k-${w.kind} ${open?'open':''}" data-id="${esc(w.id)}" style="--h:${whoHue(w.title)}">
+    <div class="wc-poster gs-cover" ${toggle}>${posterOf(w,true)}</div>
+    <div class="wc-body">
+      <h3 class="wc-title" ${toggle}><span>${esc(w.title)}</span>${live?'<i class="wc-live" title="Still airing"></i>':''}</h3>
+      <div class="wc-meta">${esc(facts)} ${w.alt?`<span class="wc-alt">${esc(w.alt)}</span>`:''}</div>
+      <div class="w-aud"><span>Audience rated</span>${[1,-1].map(v=>`<button class="w-aud-b ${w.aud===v?'on '+(v===1?'up':'down'):''}" aria-pressed="${w.aud===v}" data-aud="${v}" title="Audience ${v===1?'liked it':'didn’t'}">${v===1?'👍':'👎'}</button>`).join('')}</div>
+      ${ser?`<div class="wc-prog"><span class="wc-track"><i style="width:${100*done/list.length||0}%"></i></span><span>${list.length?done+' of '+list.length:'Not started'}${avg?' · ★'+avg:''}</span></div>`:''}
+    </div>
+    ${crowdStrip2(w)}
+    <div class="wc-foot">
+      ${ser?(nx?`<button class="wc-go" data-act="next" title="Mark next episode watched"><small>Next</small>S${nx[0]}·E${nx[1]}</button>`:'<span class="wc-fin">Caught up</span>'):'<button class="wc-go" data-act="watched">Watched</button>'}
+      <span class="wc-more">${ser?`<button class="wc-link" data-act="open" aria-expanded="${open}">${open?'Close':'Episodes'}</button><button class="wc-link" data-act="watched">Finished</button>`:''}<button class="wc-x" data-act="del" title="Remove">×</button></span>
+    </div>
+    <div class="w-rate" hidden><span class="w-ask">How was it?</span>${dots()}<button class="wc-link" data-act="norate">Skip</button></div>
+    ${open?episodeDeck(w,list):''}</article>`;
+}
+function findCard(r,i,active) {
+  const same=w=>w.title?.toLowerCase()===r.title.toLowerCase();
+  const queued=db.watchlist.some(same),seen=db.watched.find(same);
+  const [label,jp]=KTAG[r.kind];
+  return `<div class="wf-item ${i===active?'on':''}" data-i="${i}" style="--h:${whoHue(r.title)}">
+    <div class="wf-poster">${posterOf(r)}</div>
+    <div class="wf-main"><div class="wf-t">${esc(r.title)}${r.year?`<span class="w-year">${esc(r.year)}</span>`:''}</div>
+      <div class="wf-m"><span class="k-chip k-${r.kind}">${jp?`<i>${jp}</i> `:''}${label}</span>
+        ${[r.epCount&&r.epCount+' eps',r.runtime&&r.runtime+' min',r.score&&'★ '+(+r.score).toFixed(1),...(r.genres||[]).slice(0,2)].filter(Boolean).map(v=>`<span>${esc(v)}</span>`).join('')}</div>
+      ${r.blurb?`<p>${esc(r.blurb.slice(0,140))}${r.blurb.length>140?'…':''}</p>`:''}</div>
+    <div class="wf-act">${queued?'<span class="wf-have">On your list</span>':seen?`<span class="wf-have">Seen${+seen.rating?' · '+'★'.repeat(Math.min(5,Math.max(0,+seen.rating))):''}</span>`:
+      `<button class="btn" data-add="${i}">Queue</button><button class="lbl" data-seen="${i}">Seen it</button>`}</div></div>`;
+}
+
+function watchMeta(r) {
+  const {title,year,kind,src,ext,genres,score,epCount,alt,runtime,status}=r;
+  return {title,year,kind,src,ext,genres:genres||[],score:score||null,epCount:epCount||null,
+    alt:alt||'',runtime:runtime||null,status:status||'',poster:coverURL(r),blurb:(r.blurb||'').slice(0,320)};
+}
+function queueWatch(r,rewatch) {
+  db.watchlist.push({...watchMeta(r),id:uid(),season:1,episode:0,seen:isSeries(r.kind)?{}:undefined,added:Date.now(),...(rewatch?{rewatch:true}:{})});
+  save();toast(rewatch?'Worth another look':'Queued',`${r.title}${r.year?' ('+r.year+')':''} · ${KTAG[r.kind][0]}`);
+}
+function logWatched(w,rating) {
+  const source=db,at=db.watchlist.indexOf(w);
+  if(at>=0)db.watchlist.splice(at,1);
+  const {title,kind,genres,alt,src,ext,blurb,epCount,score,poster}=watchMeta(w);
+  const entry={id:uid(),title,year:w.year??null,kind,poster,genres,alt,src,ext,blurb,epCount,score,
+    eps:Object.keys(w.seen||{}).length,rating,aud:w.aud||0,review:'',watchedAt:Date.now(),where:null,assetId:null,saved:0};
+  db.watched.push(entry);
+  const screens=db.assets.filter(a=>a.screen);
+  const screen=!isSeries(kind)&&(screens.find(a=>a.uses.reduce((n,u)=>n+(+u.saved||+u.amount||0),0)<a.cost)||screens[0]);
+  if(screen){
+    const value=prompt(`How much did watching on ${screen.name} save?`,String(db.settings.ticket??150));
+    if(value!==null&&Number.isFinite(+value)&&+value>=0){
+      Object.assign(entry,{where:screen.name,assetId:screen.id,saved:+value});
+      screen.uses.push({id:uid(),watchId:entry.id,at:entry.watchedAt,saved:+value,note:title});
+    }
+  }
+  save();render();
+  const n=db.watched.filter(x=>x.kind===kind&&new Date(x.watchedAt).getFullYear()===new Date().getFullYear()).length;
+  toast('Logged',`${title}. That’s ${plural(n,KINDS[kind][1])} this year.`,[{label:'Undo',fn:()=>{
+    if(source!==db)return;
+    if(screen)screen.uses=screen.uses.filter(u=>u.watchId!==entry.id);
+    db.watched=db.watched.filter(x=>x!==entry);
+    db.watchlist.splice(Math.max(0,at),0,w.id?w:{...w,id:uid(),added:Date.now()});save();render();
+  }}]);
+}
+
+function watchBookings(booked) {
+  if(!booked.length)return '';
+  return `<section class="wbk"><div class="wbk-h"><span>About to watch in cinemas</span><i>${booked.length} booked</i></div>
+    <div class="wbk-l">${booked.map(w=>{
+      const b=w.booking,date=new Date(b.at+'T00:00'),d=Math.round((date-new Date(today()+'T00:00'))/DAY);
+      const when=d===0?'Today':d===1?'Tomorrow':date.toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'});
+      return `<a class="wbk-c" href="#/cinemas/${encodeURIComponent(b.cid||'')}"><div class="wbk-p" style="--h:${whoHue(w.title)}">${posterOf(w)}</div>
+        <div class="wbk-b"><span class="wbk-d">${when}${b.time?' · '+esc(b.time):''}</span><h3>${esc(w.title)}</h3>
+        <div class="wbk-m">${esc(b.cinema)}</div><div class="wbk-t">${esc([b.screen&&'Screen '+b.screen,b.seats&&'Seat '+b.seats].filter(Boolean).join(' · '))}</div></div>
+        <div class="wbk-s"><span>Ticket</span><b>${b.price?'₹'+esc(b.price):'–'}</b></div></a>`;
+    }).join('')}</div></section>`;
+}
+
+function viewWatch(kind='movie') {
+  if(!Object.hasOwn(KINDS,kind))kind='movie';
+  const rw=kind==='rewatch',[label,one,many]=KINDS[kind];
+  const inTab=(w,k)=>k==='rewatch'?!!w.rewatch:w.kind===k&&!w.rewatch;
+  const all=db.watchlist.filter(w=>inTab(w,kind));
+  all.forEach(migrateSeen);
+  const isBooked=w=>w.booking?.at>=today();
+  const slot=w=>w.booking.at+(w.booking.time||'');
+  const booked=all.filter(isBooked).sort((a,b)=>slot(a).localeCompare(slot(b)));
+  const list=all.filter(w=>!isBooked(w)).sort((a,b)=>prio(b).n-prio(a).n||(b.aud||0)-(a.aud||0));
+  const mid=list.filter(w=>Object.keys(w.seen||{}).length).length;
+  const lede=!list.length?`No ${many} queued. Suspiciously productive of you.`:
+    isSeries(kind)&&mid?`${plural(list.length,one)} on the shelf, ${mid} mid-binge.`:
+    list.length>15?`${list.length} ${many}. At two a week you’ll be done around ${new Date(Date.now()+list.length/2*7*DAY).getFullYear()}.`:
+    `${plural(list.length,one)} waiting patiently. More patiently than you, probably.`;
+  const compact=db.settings.watchView==='compact';
+  main.innerHTML=`<div class="fade watchx k-${kind}">${title('Watchlist',label,lede)}
+    <nav class="wk-tabs">${Object.keys(KINDS).map(k=>`<a href="#/watch/${k}" class="wk k-${k} ${kind===k?'on':''}" ${kind===k?'aria-current="page"':''}>
+      <span class="wk-n">${db.watchlist.filter(w=>inTab(w,k)).length}</span><span class="wk-l">${KINDS[k][0]}</span>${KTAG[k]?.[1]?`<i>${KTAG[k][1]}</i>`:''}</a>`).join('')}</nav>
+    <div class="wfind-wrap"><div class="wq"><label for="watchInput" class="wq-icon">Find</label>
+      <input type="text" id="watchInput" placeholder="A film, a show, an anime…" autocomplete="off">
+      <span class="wq-hint" role="status" id="wqHint">type to search</span></div><div class="wfind" id="wfind" hidden></div></div>
+    <div class="wk-bar"><div class="wv-tog" role="group" aria-label="View">${['Hype','Compact'].map(v=>`<button data-view="${v.toLowerCase()}" class="${compact===(v==='Compact')?'on':''}">${v}</button>`).join('')}</div>
+      ${list.length>1?'<button class="wc-link" id="pickBtn">Pick one for me</button>':''}</div>
+    ${watchBookings(booked)}
+    <div id="watchList" class="wgrid ${compact?'wv-compact':''}">${list.length?list.map(watchCard).join(''):'<div class="empty"><div class="big">Nothing queued.</div>Search above. Everyone keeps telling you to watch something.</div>'}</div></div>`;
+  const root=$('.watchx'),grid=$('#watchList'),input=$('#watchInput');
+  const refresh=()=>{if(root.isConnected)viewWatch(kind)};
+  bindWatchSearch(kind,rw,refresh);
+  for(const b of $$('.wv-tog button'))b.onclick=()=>{db.settings.watchView=b.dataset.view;save();refresh()};
+  const pick=$('#pickBtn');
+  if(pick)pick.onclick=()=>{
+    const cards=$$('.wcard',grid);
+    let spins=0;
+    pick.disabled=true;
+    const timer=setInterval(()=>{
+      if(!root.isConnected)return clearInterval(timer);
+      cards.forEach(c=>c.classList.remove('picked'));
+      const i=Math.floor(Math.random()*cards.length);
+      cards[i].classList.add('picked');
+      if(++spins===13){
+        clearInterval(timer);pick.disabled=false;
+        cards[i].scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+        toast('Fate has spoken',list[i].title+'. No take-backs.');
+      }
+    },90);
+  };
+  grid.onclick=e=>{
+    const card=e.target.closest('.wcard');
+    if(!card)return;
+    e.stopPropagation();
+    const w=list.find(x=>x.id===card.dataset.id);
+    if(e.target.closest('[data-cover]'))return pickCover(w);
+    const act=e.target.closest('[data-act]')?.dataset.act;
+    const {aud,r,ep,er,s}=e.target.dataset;
+    const eps=isSeries(w.kind)?epList(w):[],selected=eps.find(x=>ek(x)===w.sel);
+    const persist=()=>{save();refresh()};
+    function showRating(){
+      const c=$$('.watchx .wcard').find(x=>x.dataset.id===w.id);
+      if(c){$('.wc-foot',c).hidden=true;$('.w-rate',c).hidden=false}
+    }
+    function mark(items){
+      for(const item of items)w.seen[ek(item)]??={at:Date.now(),r:0};
+      syncProgress(w);persist();
+      if(w.eps?.length&&eps.every(x=>w.seen[ek(x)]))toast('Caught up','You’ve seen every episode of '+w.title+'.',[{label:'Log it as finished',fn:showRating}]);
+    }
+    if(aud){w.aud=w.aud===+aud?0:+aud;return persist()}
+    if(ep){
+      const i=eps.findIndex(x=>ek(x)===ep);
+      w.sel=ep;return mark(e.shiftKey?eps.slice(0,i+1):[eps[i]]);
+    }
+    if(er&&selected){const v=w.seen[w.sel];v.r=v.r===+er?0:+er;return persist()}
+    if(r)return logWatched(w,+r);
+    switch(act){
+      case 'open':
+        openWatch=openWatch===w.id?null:w.id;
+        if(openWatch&&w.ext&&!w.eps&&!w.epsLoading)loadEps(w).then(()=>{
+          if($('.watchx')&&openWatch===w.id&&bindRoute()[0]==='watch')render();
+        });
+        return refresh();
+      case 'next':{
+        const nx=eps.find(x=>!w.seen[ek(x)]);
+        w.sel=ek(nx);toast('Ticked',`${w.title} · S${nx[0]}·E${nx[1]}${nx[2]?' '+nx[2]:''}`);
+        return mark([nx]);
+      }
+      case 'see':return mark([selected]);
+      case 'unsee':delete w.seen[w.sel];syncProgress(w);return persist();
+      case 'season-all':return mark(eps.filter(x=>x[0]===+s));
+      case 'more-ep':w.mN=eps.filter(x=>x[0]===(w.season||1)).length+1;return persist();
+      case 'more-season':w.season=(w.season||1)+1;w.mN=1;return persist();
+      case 'del':{
+        const at=db.watchlist.indexOf(w),source=db;
+        db.watchlist.splice(at,1);persist();
+        return toast('Removed',w.title,[{label:'Undo',fn:()=>{if(source===db){db.watchlist.splice(at,0,w);save();render()}}}]);
+      }
+      case 'watched':return showRating();
+      case 'norate':return logWatched(w,0);
+    }
+  };
+  enrichAll(all.filter(w=>!coverURL(w)),()=>{
+    if(!root.isConnected)return;
+    // Keep the active search, episode deck and rating prompt intact.
+    if(document.activeElement!==input&&!input.value&&!$('.w-rate:not([hidden])',grid)&&!$('.open',grid)&&!$('.picked',grid)&&!pick?.disabled)return refresh();
+    for(const c of $$('.wcard',grid)){
+      const w=list.find(x=>x.id===c.dataset.id);
+      if(w?.poster)$('.wc-poster',c).innerHTML=posterOf(w,true);
+    }
+  });
+}
+
+function bindWatchSearch(kind,rw,refresh) {
+  const input=$('#watchInput'),hint=$('#wqHint'),box=$('#wfind');
+  let timer,seq=0,results=[],active=-1;
+  function paint(){
+    box.hidden=!results.length;
+    box.innerHTML=results.length?results.map((r,i)=>findCard(r,i,active)).join('')+
+      '<div class="wf-foot">↑↓ to choose · Enter to queue · Esc to close · <span>powered by iTunes, TVMaze &amp; MyAnimeList</span></div>':'';
+  }
+  function clear(){
+    clearTimeout(timer);seq++;results=[];active=-1;paint();hint.textContent='type to search';
+  }
+  function add(r,seen=false){
+    if(!r.title)return toast('Hmm','Even a mystery needs a title.');
+    if(seen)return logWatched(watchMeta(r),0);
+    if(db.watchlist.some(w=>!!w.rewatch===rw&&w.title.toLowerCase()===r.title.toLowerCase()))
+      return toast('Already queued',r.title+' is on the list. It isn’t going anywhere.');
+    queueWatch(r,rw);
+    if(!rw&&r.kind!==kind)location.hash='#/watch/'+r.kind;
+    else refresh();
+  }
+  input.oninput=()=>{
+    clear();
+    const q=input.value.trim(),id=seq;
+    if(q.length<2)return;
+    hint.textContent='searching…';
+    timer=setTimeout(async()=>{
+      if(!input.isConnected)return;
+      const hits=await lookTitles(q.replace(/\s#\w+/g,''));
+      if(id!==seq||!input.isConnected)return;
+      results=(rw?hits:[...hits].sort((a,b)=>Number(b.kind===kind)-Number(a.kind===kind))).slice(0,8);
+      active=results.length?0:-1;hint.textContent=results.length?results.length+' found':'no match. Enter adds it anyway';paint();
+    },380);
+  };
+  input.onkeydown=e=>{
+    if(e.isComposing)return;
+    if(e.key==='Escape')return clear();
+    if(e.key==='Enter'&&input.value.trim()){
+      e.preventDefault();return add(results[active]||parseWatch(input.value,rw?'movie':kind));
+    }
+    if(results.length&&['ArrowDown','ArrowUp'].includes(e.key)){
+      e.preventDefault();active=(active+(e.key==='ArrowDown'?1:-1)+results.length)%results.length;
+      paint();$('.wf-item.on',box).scrollIntoView({block:'nearest'});
+    }
+  };
+  box.onclick=e=>{
+    const {add:index,seen}=e.target.dataset;
+    if(index!=null)return add(results[index]);
+    if(seen!=null)return add(results[seen],true);
+    const row=e.target.closest('.wf-item');
+    if(row){active=+row.dataset.i;paint();input.focus()}
+  };
+}
+
+// Temporary log until watched-shelf.md.
+function viewWatched(){
+ const items=db.watched;
+ mount(()=>title('Watchlist','The log')+'<div class="tabs">'+Object.entries(KINDS).map(([k,v])=>link('watch/'+k,v[0])).join('')+'</div>'+
+ '<input id="watchedInput" type="search" placeholder="Search watched" aria-label="Search watched">'+
  form('watch',field('name','Title').replace('<input','<input autocomplete="off" id="watchInput"')+field('episodes','Episodes','number')+field('booking','Booked show','date')+field('cover','Cover URL','url'))+
  '<small id="lookHint" role="status">type to search</small><div id="lookResults"></div><div id="catalogCards"></div>');
  const input=$('#watchInput'),hint=$('#lookHint'),box=$('#lookResults'),cards=$('#catalogCards');
  function draw(){
   if(!cards.isConnected)return;
-  cards.innerHTML=list(items,(w)=>`<article data-id="${esc(w.id)}">${poster(w)}${row((w.title||w.name)+' · '+(w.kind==='animovie'?'劇場版':w.kind==='anime'?'アニメ':w.kind)+' · '+(w.epCount||w.episodes||w.episode||0)+' episodes '+(w.booking||''),log?esc((w.count||1)+' viewings · '+(w.rating||'Unrated'))+button('rate:'+w.id,'Rate')+button('rewatch:'+w.id,'Rewatch'):button('finish:'+w.id,'Watched'))}<details><summary>Details</summary><p>${esc(w.blurb||'')} ${/^https:\/\/en\.wikipedia\.org\/wiki\//.test(w.wiki)?`<a href="${esc(w.wiki)}" target="_blank" rel="noopener">Wikipedia ↗</a>`:''}</p><ol></ol></details></article>`);
-  $$('details',cards).forEach((el,i)=>el.ontoggle=async()=>{
-   const w=items[i];
-   if(!el.open||log||!['tv','anime'].includes(w.kind))return;
-   if(['tvmaze','jikan'].includes(w.src))await loadEps(w);
-   const eps=w.eps?.length?w.eps:Array.from({length:Math.min(5000,+w.epCount||+w.episodes||+w.episode||1)},(_,j)=>[1,j+1,'','']);
-   $('ol',el).innerHTML=eps.map(([s,n,t,d])=>`<li>${esc('S'+s+' E'+n+' '+t+' '+d)}</li>`).join('');
+  cards.innerHTML=list(items,w=>{
+    const text=[w.title||w.name,KTAG[w.kind]?.[0]||'Film',w.eps?w.eps+' episodes':''].filter(Boolean).join(' · ');
+    const actions=esc((w.count||1)+' viewings · '+(w.rating||'Unrated'))+button('rate:'+w.id,'Rate')+button('rewatch:'+w.id,'Rewatch');
+    const wiki=/^https:\/\/en\.wikipedia\.org\/wiki\//.test(w.wiki)?`<a href="${esc(w.wiki)}" target="_blank" rel="noopener">Wikipedia ↗</a>`:'';
+    return `<article data-id="${esc(w.id)}">${poster(w)}${row(text,actions)}<details><summary>Details</summary><p>${esc(w.blurb)} ${wiki}</p></details></article>`;
   });
-  if(log)$('#watchedInput').dispatchEvent(new Event('input',{bubbles:true}));
+  $('#watchedInput').dispatchEvent(new Event('input',{bubbles:true}));
  }
  draw();
  enrichAll(items.filter(w=>w.title&&!coverURL(w)),draw);
@@ -1497,7 +1871,7 @@ function watchScreen(){
    if(!input.isConnected)return;
    const hits=await lookTitles(q);
    if(id!==seq||!input.isConnected)return;
-   results=(log?hits:[...hits].sort((a,b)=>Number(matches(b.kind))-Number(matches(a.kind)))).slice(0,8);
+   results=hits.slice(0,8);
    hint.textContent=results.length?results.length+' found':'no match. Enter adds it anyway';
    active=results.length?0:-1;paint();
   },380);
@@ -1739,13 +2113,9 @@ page.onclick=e=>{
   break;
  }
 
- case 'finish':{
-  const item=db.watchlist.find(x=>x.id===id);
-  db.watchlist=db.watchlist.filter(x=>x!==item);
-  if(!db.watched.includes(w))db.watched.push(item);
-  w.watchedAt=Date.now();w.count=(w.count||0)+1;break;
- }
- case 'rewatch':if(!db.watchlist.some(x=>x.id===id))db.watchlist.push({...w,finished:false});location.hash='#/watch/'+w.kind;break;
+ case 'rewatch':
+  if(db.watchlist.some(x=>x.rewatch&&x.title.toLowerCase()===w.title.toLowerCase()))return toast('Already queued',w.title);
+  return queueWatch(w,true);
  case 'rate':{const rating=prompt('Rating out of 10');if(!rating||!(+rating>=0&&+rating<=10))return;w.rating=rating+'/10';break}
  case 'remove':{
   const txn=find('txns'),source=db;removeTxn(txn);

@@ -13,7 +13,7 @@ The ten photographs cover the document through line 490. The supplied excerpts a
 
 Q16 retains the unpinned Natural Earth source, the original omission of TVMaze attribution and static booking links. Review attribution before public distribution. Q1 retains the known picker startup exception. The app queues state writes within each tab after two simultaneous first saves caused a SQLite duplicate-key error in testing. This leaves the backend unchanged and does not resolve conflicts between tabs.
 
-Watch cards, travel layouts, restaurant grading and launcher copy remain provisional. Vault login links await the Vault screen. The Vault is still locked. A failed initial state request leaves edits local for that session. The app has no offline page loader.
+Watched log cards, travel layouts, restaurant grading and launcher copy remain provisional. Vault login links await the Vault screen. The Vault is still locked. A failed initial state request leaves edits local for that session. The app has no offline page loader.
 
 ## Verification
 
