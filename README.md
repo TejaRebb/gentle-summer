@@ -4,6 +4,8 @@ A personal notebook for tasks, notes, travel, watchlists and finances. The brows
 
 ## Start here for the handoff
 
+**[Continue in a new chat](HANDOFF.md)** for the latest checkpoint, a ready-to-paste prompt, screen dependencies, open decisions and verification steps.
+
 The application is called **gentle summer**. The solution, .NET namespace and local storage keys still use Marginalia. Keep those names stable so existing installations find their data.
 
 | If you want to… | Start here |

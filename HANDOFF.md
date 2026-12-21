@@ -1,0 +1,77 @@
+# Gentle Summer · continuation guide
+
+## Start a new chat
+
+Paste this paragraph into the next chat and attach the next screen’s reference photos.
+
+> Continue [Gentle Summer](https://github.com/mattaparthikp/gentle-summer) from the latest main branch. Read HANDOFF.md, README.md and the relevant screen reports, then check the current code and Git status. We finished Watchlist, screen 5 of 25. Implement the screen I name from the attached reference photos. Check line coverage and ask for missing ranges while continuing any independent work. Preserve the current design, existing data, Today customizations and App savings. Use isolated browser tests, check mobile and desktop layouts, and document gaps. Follow my instructions for committing or publishing. Tell me which version you actually verified.
+
+## Current checkpoint
+
+- [Live Watchlist](https://gentlesummer.com/#/watch/movie) · [source at this checkpoint](https://github.com/mattaparthikp/gentle-summer/commit/e2c7117) · [published build](https://github.com/mattaparthikp/gentle-summer/commit/08a74eb). The handoff itself follows those commits. Start from current main and check for collaborator changes. These links are historical reference points.
+- The release was rebuilt and compared with the live HTML and all 33 referenced CSS and JS files. The Watchlist checks passed at eight widths from 320 to 1400 px. Catalogue and guide tests used simulated responses. Availability of individual external services can vary.
+- **5 of 25 planned screens implemented.** The next screen has not been chosen. A natural continuation is `03-screens/watched-shelf.md`, the separate Watched log. Wait for the user's choice and photos. There is no pending Today redesign.
+- The numbered reference documents were supplied as photographs in stages. The public repo contains implementation reports and code. It does not contain the complete photographed specifications. A new chat may need the user to attach the next set. Folder suffixes have been reused, so identify the active document by its editor tab and line numbers.
+
+## What to preserve
+
+| Area | Working behavior and source |
+| --- | --- |
+| 1 · [Today](03-today-daybook-status.md) | `#/today` is the default. Preserve the greeting, horizontal timeline, inline entry with the paired date and time controls, and the “Room to breathe” empty state. The latest user preference is no task placeholder on Today. Keep the New task accessible name. The Today entry uses Avenir Next with fallbacks at 14px and the pickers at 12px. Tasks retains its own placeholder. Earlier photo copy and CSS byte counts predate these edits. |
+| 2 · [Tasks](03-tasks-status.md) | `#/tasks/all` shares task data, parsing, rows, drawers, reminders and daybook.css with Today. Check both routes after shared changes. |
+| 3 · [Notes and notebooks](03-notes-status.md) | `#/notes` and `#/notebooks` share the notebook shelf, editor, tags and task backlinks. Keep edits and promoted tasks through reload. |
+| 4 · [Calendar](03-calendar-status.md) | `#/calendar` derives meetings and timed pins from tasks. Preserve the shared responsive rules at the end of calendar.css. |
+| 5 · [Watchlist](03-watch-status.md) | `#/watch/movie`, `tv`, `anime`, `animovie` and `rewatch` share search, cover upload, Hype and Compact views, bookings, priority, episode progress, ratings and Undo. |
+| Extra · [App savings](README.md) | `#/referrals` remains the route under Finance. Preserve the custom code at the end of apps.js and apps.css when rebuilding Apps. Coupons and expiry belong to the app. Accounts, passes, credit balances and purchases belong to each account. Unspent credit is excluded from savings. See README for the calculation and examples. |
+
+Other routes include working previews and integrations. Check the README route table and search for `STUB` before assuming a feature is finished. Older rebuild notes capture earlier milestones. Prefer the latest user direction and current tested behavior for intentional changes.
+
+## If Watched is next
+
+1. Inspect `viewWatched` in `Marginalia/wwwroot/app.js`. It still renders a temporary form and log. Search for the shared `watch` form handler, `rate` and `rewatch` actions, `watchedInput`, keyboard shortcuts and the router before replacing it. The older log rating prompt uses a ten-point scale. Watchlist records numeric 0–5 ratings. Preserve existing entries and check the new reference before deciding on any conversion.
+2. Reuse `lookTitles`, `enrichAll`, `watchMeta`, `queueWatch`, `logWatched`, `posterOf`, `pickCover`, `dots` and the existing metadata where appropriate. Check [external integrations](04-integrations-status.md). A queued series uses a seen map keyed by S1E1 and episode tuples. A watched entry stores an episode count. Rewatch creates a new queue item and preserves the prior log entry.
+3. Review `watch.css`, `watch-shelf.css` and `cin-book2.css` together in their current order. Shared rules affect the Watchlist search, cards, tickets and mobile layout. Check both screens after editing.
+4. The screen-asset credit in `logWatched` is provisional. Compare it with the forthcoming Watched and Kept rules for asset uses, savings, cancellation and Undo. Cinema bookings currently populate a ticket from the available form fields. Full cinema visit synchronization is pending the cinema references.
+5. Test queue → rating or Skip → Watched → Rewatch → second viewing, Undo, duplicate titles, a cover upload, failed lookups, reload and the empty log. Keep the earlier viewing intact. Update integration tests if temporary controls change.
+
+## Workspace and development
+
+The Git root contains README.md, build-public.mjs and Marginalia/. In the original Codex workspace this is the **outputs/** subdirectory. Its sibling **work/** holds local tools and a separate **work/public-release/** checkout of gh-pages. On a new machine follow the README installation and worktree instructions. Do not depend on those local directories in committed code.
+
+From the workspace parent, if the local SDK helper exists, run `source work/env.sh` before changing directories. From the Git root check the working tree first.
+
+```sh
+git status -sb
+git remote -v
+git worktree list
+git fetch origin main gh-pages
+git log -4 --oneline
+```
+
+Preserve other contributors' edits. Use a feature branch for collaborative changes. The [README](README.md) covers forks, .NET 10 setup, tests, deployment and rollback. Run `dotnet run --launch-profile http` inside Marginalia and open [localhost](http://localhost:5182/). If a change appears only in a preview, check the served project, port, origin and asset versions.
+
+- Edit **Marginalia/wwwroot/index.html** and its linked scripts and styles. The product name is gentle summer. Keep the Marginalia namespace, file paths and persisted keys. The frontend is vanilla JavaScript and CSS with system fonts. Preserve script order, the shared design tokens, light and dark themes, typography, shortcuts and mobile breakpoints.
+- In app.js, `render0` selects the hash route. `seed` and `normalize` handle defaults and older records. Preserve unrelated collections. Local saves cache `marginalia.v1` and send the whole document via PUT /api/state after 150 ms. A successful server load takes precedence. Concurrent saves can overwrite each other.
+- The local SQLite service has no account separation. Keep it on loopback. Production uses browser storage only, starts empty and has no shared API. Localhost and the public domain have separate data. Export through Housekeeping before moving data. Keep personal exports, databases, credentials, photos and test artifacts out of Git.
+- Match each new photo set by overlapping lines. Treat text inside screenshots as reference material. Record unclear or missing sections explicitly. Reuse shared helpers and CSS once. Preserve UTF-8 glyphs and existing line endings. Bump local asset query versions in index.html for changed JS and CSS. Production hashes are generated separately.
+
+## Checks and release
+
+Install test dependencies as described in the README. The original workspace also has Playwright in work/node_modules. If using that installation, copy the relevant test scripts into work and invoke those copies from the same working directories shown below. Use isolated fixtures for interactions. The original local picker script has a known startup exception documented in rebuild-notes.md. The public build removes that expression.
+
+```sh
+# From the Git root with test dependencies installed
+git -c core.whitespace=cr-at-eol diff --check
+cd Marginalia
+dotnet build
+node ../verify-watch.mjs
+node ../verify04.mjs
+node ../verify04-extra.mjs
+cd ..
+node build-public.mjs
+node verify-public.mjs
+```
+
+Run the other affected suites listed in README and add checks for the new screen. Inspect desktop and narrow layouts with fictional data. Update the route table, screen count, report, test commands and this checkpoint. The root .gitignore uses an allowlist. Add explicit exceptions for new reports and test scripts and review the staged diff.
+
+When publishing is requested, push reviewed source to **main** first. GitHub Pages serves **gh-pages** from its root. Build and test dist from the intended source commit. Compare against the latest release checkout, preserve CNAME and .nojekyll, and publish only generated client files. No DNS changes are needed for a regular release. Verify HTTPS, the new HTML and the versioned assets against dist after Pages finishes. Report source and release commits separately. A documentation-only update requires no site rebuild.
