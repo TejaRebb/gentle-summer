@@ -41,7 +41,7 @@ try{
     await fill('amount',amount)
   }
   const checkLayout=async()=>{
-    const over=await p.evaluate(()=>[...document.querySelectorAll('html,.money-page,.money-card,.m-budget-bar,.m-list-head,.money-sheet[open],.m-pair,.flow-top,.flow-rows,.m-types,.m-actions,.txn-list .row,.m-filters,.spending-item')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className+' '+(e.scrollWidth-e.clientWidth)))
+    const over=await p.evaluate(()=>[...document.querySelectorAll('html,.money-page,.money-card,.m-budget-bar,.m-list-head,.money-sheet[open],.m-pair,.flow-top,.m-net,.flow-rows,.m-types,.m-actions,.txn-list .row,.m-filters,.spending-item')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className+' '+(e.scrollWidth-e.clientWidth)))
     assert.deepEqual(over,[],JSON.stringify([p.viewportSize(),over]))
   }
   await p.goto('http://127.0.0.1:'+server.address().port+'/#/money')
@@ -54,6 +54,25 @@ try{
   desktop.setDefaultTimeout(4000)
   desktop.on('pageerror',e=>errors.push(e.message))
   await desktop.goto(moneyUrl)
+  const scene=page=>page.locator('.m-orbit,.m-boat').evaluateAll(parts=>parts.map(el=>el.getAttribute('transform')))
+  const day=page=>page.locator('.m-chart input')
+  await desktop.waitForSelector('.m-coast')
+  const endScene=await scene(desktop)
+  assert.equal(endScene.length,2)
+  await day(desktop).hover({position:{x:8,y:12}})
+  assert.match(await desktop.innerText('.m-chart output'),/Opening · ₹0/)
+  assert.notDeepEqual(await scene(desktop),endScene)
+  await desktop.mouse.move(1,1)
+  assert.equal(await desktop.isVisible('.m-chart output'),false)
+  assert.deepEqual(await scene(desktop),endScene)
+  await day(p).tap({position:{x:8,y:15}})
+  assert.equal(await p.isVisible('.m-chart output'),true)
+  assert.equal(await day(p).getAttribute('aria-valuetext'),'Opening · ₹0')
+  const opening=await scene(p)
+  assert.notDeepEqual(opening,endScene)
+  await day(p).blur()
+  assert.deepEqual(await scene(p),endScene)
+  console.log('The illustrated chart follows mouse and touch input and resets on exit.')
   for(const [index,destination] of ['#accForm','.reserve-book'].entries()){
     for(const page of [p,desktop]){
       const tile=page.locator('.money-links a').nth(index)
@@ -189,9 +208,11 @@ try{
   await p.selectOption('.m-filters select','Transfer')
   assert.equal(await p.locator('.txn-list .row').count(),1)
   await tap('.m-search')
-  await p.locator('.m-chart input').press('Home')
+  await day(p).press('Home')
+  assert.deepEqual(await scene(p),opening)
   assert.match(await p.innerText('.m-chart output'),/Opening · ₹0/)
-  await p.locator('.m-chart input').press('End')
+  await day(p).press('End')
+  assert.deepEqual(await scene(p),endScene)
   assert.match(await p.innerText('.m-chart output'),/₹4,050.50/)
   await p.locator('.m-chart input').blur()
   await p.keyboard.press('/')
@@ -223,6 +244,8 @@ try{
     await p.evaluate(t=>document.documentElement.dataset.theme=t,theme)
     for(const width of [320,360,390,430,740,761,768,844,980,981,1024,1366]){
       await p.setViewportSize({width,height:width===844?390:740})
+      // Wait for the resize and the resulting container queries before measuring.
+      await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
       await checkLayout()
       const wrapped=await p.evaluate(()=>[...document.querySelectorAll('.m-net strong,.flow-rows b,.m-insights b,.txn-value b')].filter(el=>el.offsetHeight>parseFloat(getComputedStyle(el).lineHeight)+1).map(el=>el.textContent))
       assert.deepEqual(wrapped,[], 'Wrapped amounts at '+width+': '+wrapped)
