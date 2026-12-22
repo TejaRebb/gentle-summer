@@ -1,0 +1,203 @@
+// Run from the repo root after node build-public.mjs.
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+import {createServer} from 'node:http'
+import {readFileSync, readdirSync} from 'node:fs'
+const files=new Set(readdirSync('dist'))
+const server=createServer((req,res)=>{
+  const file=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html'
+  if(!files.has(file))return res.writeHead(404).end()
+  const types={js:'text/javascript',css:'text/css',png:'image/png',webmanifest:'application/manifest+json'}
+  res.setHeader('Content-Type',types[file.split('.').pop()]||'text/html; charset=utf-8')
+  res.end(readFileSync('dist/'+file))
+})
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+let browser
+try{
+  browser=await chromium.launch()
+  const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:390,height:844},timezoneId:'Asia/Kolkata'})
+  const errors=[]
+  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+  p.setDefaultTimeout(4500)
+  const date=s=>Date.parse(s+'T00:00:00+05:30')
+  await p.clock.setFixedTime(new Date('2026-12-22T10:00:00+05:30'))
+  const load=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('marginalia.v1')))
+  const seed=async changes=>{
+    await p.evaluate(changes=>{
+      const key='marginalia.v1'
+      localStorage.setItem(key,JSON.stringify({...JSON.parse(localStorage.getItem(key)),...changes}))
+    },changes)
+    await p.reload()
+    await p.waitForSelector('#accForm')
+  }
+  const snap=async label=>{
+    if(process.env.NW_PREVIEW){
+      await p.evaluate(()=>scrollTo(0,0))
+      await p.waitForTimeout(650)
+      await p.screenshot({path:process.env.NW_PREVIEW+'/'+label+'.jpg',fullPage:true,quality:90,animations:'disabled'})
+    }
+  }
+  const form=p.locator('#accForm')
+  const input=k=>form.locator('[name="'+k+'"]')
+  const add=async (type,values,hint)=>{
+    await form.locator('.pk-btn').first().tap()
+    await p.locator('.dd-o[data-v="'+type+'"]').tap()
+    for(const [k,v] of Object.entries(values)){
+      if(k==='autopay')await input(k).check()
+      else if(k==='payFrom'){
+        await form.locator('[data-for] .pk-btn').tap()
+        await p.locator('.dd-o[data-v="'+v+'"]').tap()
+      }else await input(k).fill(String(v))
+    }
+    if(hint)assert.match(await p.innerText('#accHint'),hint)
+    await form.locator('.btn').tap()
+    await p.getByText(values.name,{exact:true}).first().waitFor({state:'attached'})
+  }
+  await p.goto('http://127.0.0.1:'+server.address().port+'/#/accounts')
+  await p.waitForSelector('#accForm')
+  await p.waitForFunction(()=>!!navigator.serviceWorker.controller)
+  await snap('empty')
+  assert.equal(await form.locator('[data-for]:visible').count(),0)
+  assert.equal(await p.locator('.nw,.accs,.ticket').count(),0)
+  await add('bank',{name:'HDFC salary',balance:240000,institution:'HDFC'})
+  const bank=(await load()).accounts[0].id
+  assert.match(await p.innerText('.lede'),/Not a rupee owed/)
+  await add('loan',{name:'Home loan',balance:500000,institution:'SBI',rate:9,emi:10000,day:5,payFrom:bank,autopay:true},/63 months · ₹1,30,000/)
+  await add('card',{name:'HDFC card',balance:15000,limit:40000,rate:36,day:24})
+  const data=await load(),loan=data.accounts[1]
+  assert.equal(loan.payFrom,bank)
+  assert.equal(loan.due,date('2027-01-05'))
+  assert.equal(data.txns.length,0)
+  assert.equal(await p.innerText('.nw-n'),'-₹2,75,000')
+  assert.equal(await p.locator('.ticket').count(),2)
+  assert.equal(await p.locator('.tk-name').first().innerText(),'HDFC card')
+  assert.equal(await p.locator('.acc-bar.warn').count(),1)
+  await seed({assets:[{id:'tv',name:'TV',cost:1200,uses:[{saved:1000},{saved:200}]}]})
+  assert.match(await p.innerText('.fund-row'),/1 of 1 purchase paid off/)
+  await input('type').selectOption('loan')
+  await snap('phone')
+  await p.setViewportSize({width:1350,height:960})
+  await snap('desktop')
+  const byId=id=>p.locator('.acc[data-id="'+id+'"]')
+  const pay=byId(loan.id).locator('.acc-pay')
+  await byId(loan.id).locator('[data-act=pay]').tap()
+  assert.equal(await pay.locator('select').inputValue(),bank)
+  assert.equal(await pay.locator('select option').count(),2)
+  assert.equal(await pay.locator('input').inputValue(),'10000')
+  const widths=[320,360,390,412,600,760,761,768,844,980,981,1024,1280,1440]
+  async function layout(width,theme){
+    await p.setViewportSize({width,height:width===844?390:844})
+    await p.evaluate(theme=>document.documentElement.dataset.theme=theme,theme)
+    const info=await p.evaluate(()=>{
+      const columns=q=>getComputedStyle(document.querySelector(q)).gridTemplateColumns.split(' ').length
+      const overflow=[...document.querySelectorAll('.fin,.nw,.acc,.acc-pay,.ticket,.fund,.asset-figs,.sheet,.f-money,.acc-foot,.acc-top')].filter(el=>el.scrollWidth>el.clientWidth+1)
+      return {width:document.documentElement.scrollWidth, overflow:overflow.map(el=>el.className), cards:columns('.accs'),summary:columns('.asset-figs'),form:columns('#accForm')}
+    })
+    assert.deepEqual(info,{width,overflow:[],cards:width<=760?1:2,summary:width<=760?2:5,form:width<=760?2:4},theme+' '+width)
+  }
+  for(const theme of ['light','dark'])for(const width of widths){
+    await layout(width,theme)
+    if(width===320&&theme==='dark')await snap('narrow')
+  }
+  console.log('Phone, landscape, tablet and desktop columns and overflow passed in both themes at',widths)
+  await layout(360,'light')
+  await pay.locator('input').fill('2500.75')
+  await pay.locator('.btn').tap()
+  let state=await load()
+  assert.equal(state.accounts[0].balance,237499.25)
+  assert.equal(state.accounts[1].balance,497499.25)
+  assert.equal(state.txns[0].cat,'EMI')
+  const bal=byId(bank).locator('.acc-bal input')
+  await bal.fill('12400.35')
+  await bal.blur()
+  state=await load()
+  assert.equal(state.accounts[0].history.length,2)
+  assert.equal(state.accounts[0].balance,12400.35)
+  assert.equal(state.txns.length,1)
+  const card=data.accounts[2]
+  await byId(card.id).locator('[data-act=pay]').tap()
+  await byId(card.id).locator('.acc-pay .btn').tap()
+  assert.match(await byId(card.id).innerText(),/Cleared. Nothing owed/)
+  state=await load()
+  assert.equal(state.txns[1].cat,'Repayment')
+  assert.equal(state.accounts[0].balance,12400.35)
+  await byId(card.id).locator('[data-act=del]').tap()
+  assert.equal((await load()).accounts.length,2)
+  await p.locator('#toasts button').filter({hasText:'Undo'}).tap()
+  assert.equal((await load()).accounts.length,3)
+  assert.equal((await load()).txns.length,2)
+  await p.context().setOffline(true)
+  await p.reload()
+  await p.waitForSelector('.acc')
+  assert.equal(await bal.inputValue(),'12400.35')
+  await add('lent',{name:'Loan to Sam',balance:1100})
+  assert.match(await p.innerText('#accList'),/They owe you this/)
+  await add('cash',{name:'Wallet',balance:2000})
+  await add('savings',{name:'FD',balance:100000})
+  await add('borrowed',{name:'Bike',balance:50000,rate:12,emi:500,day:22},/won’t even cover/)
+  state=await load()
+  assert.equal(state.accounts[6].due,date('2027-01-22'))
+  assert.match(await p.innerText('#accList'),/this debt only grows/)
+  assert.equal(await p.locator('.ticket').count(),1)
+  await input('type').selectOption('card')
+  assert.equal(await form.locator('[data-for]:visible').count(),3)
+  await input('day').fill('32')
+  assert.equal(await input('day').evaluate(el=>el.checkValidity()),false)
+  await input('type').selectOption('loan')
+  await input('balance').fill('2500')
+  await input('emi').fill('1000')
+  assert.match(await p.innerText('#accHint'),/3 months/)
+  await input('type').selectOption('bank')
+  assert.equal(await form.locator('[data-for]:visible').count(),0)
+  console.log('All seven types, inline history, manual and outside payments, deletion, undo, offline persistence and loan hints passed.')
+  const scheduled={...loan,day:22,due:date('2026-12-22')}
+  await seed({accounts:[data.accounts[0],scheduled],txns:[]})
+  state=await load()
+  assert.deepEqual(state.txns.map(t=>[t.type,t.cat,t.amount,t.at]),[['out','Interest',3750,scheduled.due],['xfer','EMI',10000,scheduled.due]])
+  assert.deepEqual(state.accounts.map(a=>a.balance),[230000,493750])
+  assert.equal(state.accounts[1].due,date('2027-01-22'))
+  await p.tap('#mobileDock a[href="#/money"]')
+  await p.waitForSelector('#txnForm')
+  assert.match(await p.innerText('.lede'),/Spent ₹3,750/)
+  assert.equal((await load()).txns.length,2)
+  await p.reload()
+  await p.waitForSelector('#txnForm')
+  assert.equal((await load()).txns.length,2)
+  await p.evaluate(()=>location.hash='#/accounts')
+  await p.waitForSelector('#accForm')
+  await seed({accounts:[{...scheduled,day:31,due:date('2026-10-31'),balance:1500,rate:0,emi:1000,payFrom:''}],txns:[]})
+  state=await load()
+  assert.deepEqual(state.txns.map(t=>[t.amount,t.at]),[[1000,date('2026-10-31')],[500,date('2026-11-30')]])
+  assert.equal(state.accounts[0].due,date('2026-12-31'))
+  assert.equal(state.accounts[0].balance,0)
+  await seed({accounts:[{...card,day:22,due:scheduled.due}],txns:[]})
+  assert.deepEqual((await load()).txns.map(t=>t.amount),[450])
+  await seed({accounts:[{...data.accounts[0]}, {...loan,day:21,due:date('2027-01-21')}, {...card,day:22,due:date('2027-01-22')}],txns:[]})
+  assert.equal(await p.locator('.ticket').count(),1)
+  await p.clock.setFixedTime(new Date('2027-01-21T10:00:00+05:30'))
+  await p.evaluate(()=>window.dispatchEvent(new Event('pageshow')))
+  assert.deepEqual((await load()).txns.map(t=>t.amount),[3750,10000])
+  await p.clock.setFixedTime(new Date('2027-01-22T10:00:00+05:30'))
+  await p.evaluate(()=>{Storage.prototype.setItem=()=>{throw new Error('Simulated quota')}})
+  await p.evaluate(()=>location.hash='#/money')
+  await p.waitForSelector('#txnForm')
+  await p.getByText('Save failed',{exact:true}).waitFor()
+  assert.equal((await load()).txns.length,2)
+  await p.reload()
+  await p.waitForSelector('#txnForm')
+  assert.deepEqual((await load()).txns.map(t=>t.amount),[3750,10000,450])
+  await p.evaluate(()=>location.hash='#/accounts')
+  await p.waitForSelector('#accForm')
+  await p.clock.setFixedTime(new Date('2026-12-22T10:00:00+05:30'))
+  await seed({accounts:[{id:'old',kind:'Loan',amount:1000,emi:'100',name:'Legacy',due:'2026-12-23'}],txns:[]})
+  assert.match(await p.innerText('.ticket'),/Legacy/)
+  assert.equal(await p.locator('.acc.owe').count(),1)
+  await seed({accounts:[{...data.accounts[0],name:'Long'.repeat(30),balance:123456789.25},
+    {...loan,name:'Longterm'.repeat(10),balance:121234567,institution:'Some very long branch name'}]})
+  for(const w of [320,390,761,981,1440])await layout(w,'light')
+  console.log('Due-day interest before EMI, ledger totals, no duplicate postings, catch-up, final instalment, legacy dates and long account names passed.')
+  assert.deepEqual(errors,[])
+}finally{
+  await browser?.close()
+  server.close()
+}

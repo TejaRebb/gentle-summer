@@ -4,7 +4,11 @@
 
 Paste this paragraph into the next chat and attach the next screen’s reference photos.
 
-> Continue [Gentle Summer](https://github.com/mattaparthikp/gentle-summer) from the latest main branch. Read HANDOFF.md, README.md and the relevant screen reports, then check the current code and Git status. We finished Watchlist, screen 5 of 25. Implement the screen I name from the attached reference photos. Check line coverage and ask for missing ranges while continuing any independent work. Preserve the current design, existing data, Today customizations and App savings. Use isolated browser tests, check mobile and desktop layouts, and document gaps. Follow my instructions for committing or publishing. Tell me which version you actually verified.
+> Continue [Gentle Summer](https://github.com/mattaparthikp/gentle-summer) from the latest main branch. Read HANDOFF.md, README.md and the relevant screen reports, then check the current code and Git status. We finished Finance → Net worth, screen 6 of 25. Implement the screen I name from the attached reference photos. Check line coverage and ask for missing ranges while continuing any independent work. Preserve the current design, existing data, Today customizations and App savings. Use isolated browser tests, check mobile and desktop layouts, and document gaps. Follow my instructions for committing or publishing. Tell me which version you actually verified.
+
+## Net worth checkpoint
+
+[Net worth](03-finance-net-worth-status.md) is screen 6 of 25. The account screen uses the same transaction helpers as Money. Keep interest as an expense and repayments as transfers. Preserve automatic processing on Finance renders, the existing App savings route and the compact mobile shell. When implementing This month, merge the shared finance styles and keep the private book controls. See the screen report for assumptions about Kept and payoff estimates.
 
 ## Money and private wishlist
 
@@ -86,6 +90,7 @@ cd ..
 node build-public.mjs
 node verify-public.mjs
 node verify-mobile.mjs
+node verify-net-worth.mjs
 ```
 
 Run the other affected suites listed in README and add checks for the new screen. Inspect desktop and narrow layouts with fictional data. Update the route table, screen count, report, test commands and this checkpoint. The root .gitignore uses an allowlist. Add explicit exceptions for new reports and test scripts and review the staged diff.

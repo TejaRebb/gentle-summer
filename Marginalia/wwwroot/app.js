@@ -99,7 +99,24 @@
     d.settings.currency = 'INR'; d.settings.inr = true;
     d.settings.ticket ??= 150;
     d.subs.forEach(s => { s.start ??= s.created || s.next; s.trialEnd ??= null; });
-    d.accounts ??= []; d.accounts.forEach(a => { a.history ??= []; a.spine ??= 0; });
+    d.txns ??= [];
+    d.accounts ??= [];
+    d.accounts.forEach(a => {
+      a.history ??= [];
+      a.spine = Number.isInteger(a.spine) ? a.spine % SPINES : 0;
+      a.type ??= a.kind?.toLowerCase();
+      a.balance = Number(a.balance ?? a.amount) || 0;
+      a.principal ??= a.balance;
+      a.emi = Number(a.emi) || 0;
+      // The earlier account form saved a calendar date and no monthly schedule.
+      if (typeof a.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.due)) {
+        const due = new Date(a.due + 'T00:00');
+        a.due = due.getTime();
+        a.day ??= due.getDate();
+      }
+      a.day = Math.max(0, Math.min(31, Math.trunc(a.day) || 0));
+      a.due = Number(a.due) || null;
+    });
     d.assets.forEach(a => { a.uses ??= []; a.spine ??= 0; });
     d.watchlist.forEach(w=>{
       w.title ||= w.name || 'Untitled';
@@ -329,7 +346,7 @@
 
   function accOpts(sel = '', filter = () => true, none = 'No account') {
     const xs = db.accounts.filter(filter);
-    const g = (label, list) => list.length ? `<optgroup label="${label}">${list.map(a => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</optgroup>` : '';
+    const g = (label, list) => list.length ? `<optgroup label="${label}">${list.map(a => `<option value="${esc(a.id)}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</optgroup>` : '';
     return `<option value="">${none}</option>${g('You have', xs.filter(a => !isLiab(a)))}${g('You owe', xs.filter(isLiab))}`;
   }
 
@@ -1106,7 +1123,7 @@ function mount(fn){
  const txn=$('form[data-add=transactions]');if(txn)txn.id='txnForm';
 }
 const viewTravel=()=>travelScreen();
-const viewAccounts=()=>mount(financeView),viewMoney=viewAccounts,viewAssets=viewAccounts,viewSubs=viewAccounts,viewCoupons=viewAccounts,viewPlate=viewAccounts;
+const viewMoney=()=>mount(financeView),viewAssets=viewMoney,viewSubs=viewMoney,viewCoupons=viewMoney,viewPlate=viewMoney;
 function makeTask(parsed){
  return {...parsed,id:uid(),created:Date.now(),remind:!!parsed.due,done:false,notified:false,blockedBy:[],subs:[]};
 }
@@ -1119,7 +1136,6 @@ function envelopes(month){
 }
 function financeItems(route){
  const items=db[route]||[];
- if(route==='accounts')return items.map(a=>({...a,kind:a.type?ACC_T[a.type]:a.kind,amount:a.balance??a.amount,due:day(a.due)}));
  if(route==='assets')return items.map(a=>({...a,amount:a.cost??a.amount}));
  if(route==='subs')return activeSubs().map(s=>({...s,due:day(s.next||s.due)}));
  return items;
@@ -1146,7 +1162,6 @@ function addEntry(k,x,id){
   const next=fromIso(x.due),trial=x.cycle==='Trial';
   db.subs.push({id:x.id,name:x.name,amount:x.amount,cycle:trial?'monthly':x.cycle.toLowerCase(),next,trialEnd:trial?next:null,start:Date.now(),created:Date.now(),paused:false,warned:0,spine:db.subs.length%SPINES});break;
  }
- case 'accounts':db.accounts.push({...x,type:x.kind.toLowerCase(),balance:x.amount,history:[],spine:db.accounts.length%SPINES});break;
  case 'assets':db.assets.push({...x,cost:x.amount,uses:[],created:Date.now(),spine:db.assets.length%SPINES});break;
  case 'budgets':db.budgets??={};if(x.name==='envelopes'||x.name==='__proto__')return toast('Choose another category.');db.budgets[x.name]=x.amount;break;
  case 'transactions':{
@@ -2049,7 +2064,239 @@ function ledger(){
  '<details class="envelope-panel"><summary>Budget envelopes</summary>'+form('budgets',field('name','Category')+amount+field('month','Month','month',month))+
  list(envelopes(month),x=>{const used=sum(tx.filter(t=>t.category===x.name&&t.kind==='Expense'));return row(x.name,ring(used,x.amount)+money(used)+' / '+money(x.amount))})+'</details>';
 }
-function processDues(){/* STUB 03 finance. Await EMI and card posting rules before moving money. */}
+// Finance · Net worth
+function loanPlan(a) {
+  if (!isLiab(a) || !(a.emi > 0) || a.balance <= 0) return null;
+  const r = (a.rate || 0) / 1200, B = a.balance, E = a.emi;
+  if (r * B >= E) return { never: true };
+  const n = Math.ceil(r ? -Math.log1p(-r * B / E) / Math.log1p(r) : B / E);
+  const d = new Date(a.due || firstDue(a.day || 1));
+  const end = monthDay(d.getFullYear(), d.getMonth() + n - 1, a.day || d.getDate());
+  // The screen estimates a full final EMI. Posting below caps the actual instalment.
+  return { n, interest: Math.max(0, r2(n * E - B)), end };
+}
+
+function processDues() {
+  const tomorrow = startOfDay();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const scheduled = db.accounts.filter(a => isLiab(a) && a.day && a.due && a.due < tomorrow);
+  if (!scheduled.length) return;
+  const before = db.accounts.map(a => [a, a.balance, a.due]);
+  const count = db.txns.length;
+  let paid = 0;
+  for (const a of scheduled) {
+    for (let i = 0; i < 240 && a.due < tomorrow; i++) {
+      if (a.rate > 0 && a.balance > 0) {
+        addTxn({type:'out', accountId:a.id, amount:r2(a.balance * a.rate / 1200),
+          cat:'Interest', note:`${a.name} interest`, at:a.due});
+      }
+      if (a.autopay && a.emi > 0 && a.balance > 0) {
+        addTxn({type:'xfer', from:a.payFrom || null, to:a.id, amount:Math.min(a.emi, a.balance),
+          cat:'EMI', note:`${a.name} EMI`, at:a.due});
+        paid++;
+      }
+      const d = new Date(a.due);
+      a.due = monthDay(d.getFullYear(), d.getMonth() + 1, a.day);
+    }
+  }
+  if (save() === false) {
+    db.txns.length = count;
+    for (const [a, balance, due] of before) Object.assign(a, {balance, due});
+    return;
+  }
+  if (paid) toast('EMIs debited', `${plural(paid, 'instalment')} went out on schedule.`);
+}
+
+function accCard(a) {
+  const liab = isLiab(a), plan = loanPlan(a);
+  const meta = [ACC_T[a.type], a.institution, a.rate && `${a.rate}% p.a.`, a.emi && `EMI ${money(a.emi)}`].filter(Boolean).map(esc).join(' · ');
+  let progress = '';
+  if (liab && a.balance <= 0) progress = '<div class="acc-sub pos">Cleared. Nothing owed.</div>';
+  else if (a.type === 'card' && a.limit) {
+    const u = Math.min(100, a.balance / a.limit * 100);
+    progress = `<div class="acc-bar ${u > 30 ? 'warn' : ''}"><span style="width:${u}%"></span></div>
+      <div class="acc-sub">${Math.round(u)}% of ${money(a.limit)} used${u > 30 ? ' · under 30% keeps your credit score happy' : ''}</div>`;
+  } else if (liab && a.principal > 0) {
+    const pct = Math.max(0, Math.min(100, (a.principal - a.balance) / a.principal * 100));
+    progress = `<div class="acc-bar good"><span style="width:${pct}%"></span></div>
+      <div class="acc-sub">${Math.round(pct)}% repaid of ${money(a.principal)}</div>`;
+  } else if (a.type === 'lent') progress = '<div class="acc-sub">They owe you this.</div>';
+  const payable = liab && a.balance > 0;
+  return `<div class="acc spine-${a.spine}${liab ? ' owe' : ''}" data-id="${esc(a.id)}">
+    <div class="acc-top"><div><div class="acc-name">${esc(a.name)}</div><div class="acc-meta">${meta}</div></div>
+      <label class="acc-bal" title="Click to correct the balance"><i>${cur()}</i><input aria-label="Balance for ${esc(a.name)}" type="number" step="any" inputmode="decimal" value="${a.balance}"></label></div>
+    ${progress}
+    ${plan ? `<div class="acc-plan">${plan.never ? 'The EMI doesn’t cover the interest, so this debt only grows.' :
+      `${plural(plan.n,'EMI')} left · ${money(plan.interest)} interest still to pay · free by <b>${monthName(plan.end)}</b>`}</div>` : ''}
+    <div class="acc-foot"><span>${payable && a.due ? `Next ${a.type === 'card' ? 'due' : 'instalment'} ${shortDate(a.due)}${a.autopay ? ' · auto-debit' : ''}` : ''}</span>
+      <span class="t-actions">${payable ? '<button class="lbl" data-act="pay" aria-expanded="false">Pay</button>' : ''}
+        <button class="lbl danger" data-act="del" title="Delete" aria-label="Delete ${esc(a.name)}">×</button></span></div>
+    ${payable ? `<form class="acc-pay" hidden>
+      <span class="f-money"><i>${cur()}</i><input name="amount" aria-label="Payment amount" type="number" inputmode="decimal" min="0.01" step="any" required value="${Math.min(a.emi || a.balance, a.balance)}"></span>
+      <select name="from" title="Paid from">${accOpts(a.payFrom, x => !isLiab(x), 'From outside')}</select><button class="btn">Pay</button></form>` : ''}
+  </div>`;
+}
+
+function accountForm() {
+  const options = types => Object.entries(types).map(([k,v]) => `<option value="${k}">${v}</option>`).join('');
+  return `<h3>Add an account</h3>
+    <form class="sheet" id="accForm" autocomplete="off">
+      <label>Type<select name="type"><optgroup label="You have">${options(ASSET_T)}</optgroup><optgroup label="You owe">${options(LIAB_T)}</optgroup></select></label>
+      <label class="f-wide">Name<input name="name" type="text" required placeholder="HDFC salary account"></label>
+      <label><span id="balL">Current balance</span><span class="f-money"><i>${cur()}</i><input name="balance" type="number" step="any" inputmode="decimal" required placeholder="0"></span></label>
+      <label>Bank or person<input name="institution" type="text" placeholder="HDFC, SBI, Rahul…"></label>
+      <label data-for="card">Credit limit<span class="f-money"><i>${cur()}</i><input name="limit" type="number" inputmode="decimal" min="0" step="any"></span></label>
+      <label data-for="card loan borrowed">Interest % a year<input name="rate" type="number" inputmode="decimal" min="0" step="any" placeholder="8.5"></label>
+      <label data-for="loan borrowed">EMI<span class="f-money"><i>${cur()}</i><input name="emi" type="number" inputmode="decimal" min="0" step="any"></span></label>
+      <label data-for="card loan borrowed">Due day of month<input name="day" type="number" inputmode="numeric" min="1" max="31" placeholder="5"></label>
+      <label data-for="loan borrowed">Paid from<select name="payFrom">${accOpts('', a => !isLiab(a), '—')}</select></label>
+      <label class="f-check" data-for="loan borrowed"><input type="checkbox" name="autopay"><span>Auto-debit the EMI</span></label>
+      <div class="f-foot"><span class="muted-i" id="accHint" aria-live="polite"></span><button class="btn">Add account</button></div>
+    </form>`;
+}
+
+function bindAccountForm() {
+  const form = $('#accForm'), fields = form.elements;
+  const number = key => fields[key].disabled ? 0 : fields[key].valueAsNumber || 0;
+  function values() {
+    return {type:fields.type.value, balance:r2(number('balance')), rate:number('rate'),
+      day:number('day'), emi:r2(number('emi')), limit:r2(number('limit'))};
+  }
+  function sync() {
+    const type = fields.type.value;
+    for (const label of $$('[data-for]', form)) {
+      label.hidden = !label.dataset.for.split(' ').includes(type);
+      const input = $('input,select', label);
+      input.disabled = label.hidden;
+      if (input._pk) input._pk.disabled = label.hidden;
+    }
+    const a = values(), plan = loanPlan(a);
+    const automatic = !fields.autopay.disabled && fields.autopay.checked;
+    fields.day.required = fields.emi.required = automatic;
+    fields.emi.min = automatic ? '0.01' : '0';
+    $('#balL').textContent = isLiab(a) ? 'Outstanding' : type === 'lent' ? 'They owe you' : 'Current balance';
+    $('#accHint').textContent = plan?.never ? 'That EMI won’t even cover the interest.' :
+      plan ? `Cleared in ${plural(plan.n,'month')} · ${money(plan.interest)} total interest.` :
+      'Interest is added on the due day; payments bring it down.';
+  }
+  form.oninput = sync;
+  form.onchange = sync;
+  sync();
+  form.onsubmit = e => {
+    e.preventDefault();
+    const name = fields.name.value.trim();
+    if (!name) return fields.name.focus();
+    const a = values(), now = Date.now();
+    Object.assign(a, {id:uid(), name, institution:fields.institution.value.trim(), principal:a.balance,
+      due:isLiab(a) && a.day ? firstDue(a.day) : null, payFrom:fields.payFrom.disabled ? '' : fields.payFrom.value,
+      autopay:!fields.autopay.disabled && fields.autopay.checked, spine:db.accounts.length % SPINES,
+      created:now, history:[{at:now, balance:a.balance}]});
+    db.accounts.push(a);
+    if (save() === false) { db.accounts.pop(); return; }
+    render();
+    toast('Account added', `${name} · ${money(a.balance)}`);
+  };
+}
+
+function bindAccountList() {
+  const list = $('#accList');
+  const account = target => accById(target.closest('.acc').dataset.id);
+  list.onchange = e => {
+    if (!e.target.matches('.acc-bal input')) return;
+    const a = account(e.target), previous = a.balance, value = e.target.valueAsNumber;
+    if (!Number.isFinite(value)) { e.target.value = previous; return; }
+    a.balance = r2(value);
+    a.history.push({at:Date.now(), balance:a.balance});
+    if (save() === false) { a.history.pop(); a.balance = previous; e.target.value = previous; return; }
+    render();
+  };
+  list.onclick = e => {
+    const button = e.target.closest('button[data-act]');
+    if (!button) return;
+    const a = account(button);
+    if (button.dataset.act === 'pay') {
+      const form = $('.acc-pay', button.closest('.acc'));
+      form.hidden = !form.hidden;
+      button.setAttribute('aria-expanded', String(!form.hidden));
+      if (!form.hidden) form.elements.amount.focus();
+    } else if (button.dataset.act === 'del') {
+      const index = db.accounts.indexOf(a);
+      db.accounts.splice(index,1);
+      if (save() === false) { db.accounts.splice(index,0,a); return; }
+      render();
+      toast('Removed', a.name, undo(() => db.accounts.push(a)));
+    }
+  };
+  list.onsubmit = e => {
+    e.preventDefault();
+    const a = account(e.target), fields = e.target.elements;
+    const amount = r2(fields.amount.valueAsNumber);
+    if (!(amount > 0)) return;
+    const t = addTxn({type:'xfer', from:fields.from.value || null, to:a.id, amount,
+      cat:a.emi ? 'EMI' : 'Repayment', note:`${a.name} payment`});
+    if (save() === false) { removeTxn(t); return; }
+    render();
+    if (a.balance <= 0) toast(`${a.name} is cleared`, 'Fully paid off. One less thing to carry.', [], 9000);
+    else toast('Paid', `${money(amount)} towards ${a.name}. ${money(a.balance)} left.`);
+  };
+}
+
+function dueTicket(a) {
+  const d = daysTo(a.due);
+  return `<div class="ticket spine-${a.spine}">
+    <div class="tk-count"><b>${d === 0 ? 'Today' : d}</b>${d === 0 ? '' : `<span>${d === 1 ? 'day' : 'days'}</span>`}</div>
+    <div class="tk-body"><div class="tk-name">${esc(a.name)}</div>
+      <div class="tk-date">${a.autopay ? 'Auto-debit' : 'Pay manually'} · <time datetime="${isoDay(a.due)}">${shortDate(a.due)}</time></div></div>
+    <div class="tk-amt">${money(a.emi ? Math.min(a.emi, a.balance) : a.balance)}</div></div>`;
+}
+
+function assetStats(a) {
+  const saved = a.uses.reduce((total, use) => total + (+use.saved || 0), 0);
+  return {saved, paid:saved >= (a.cost ?? a.amount)};
+}
+
+function viewAccounts() {
+  processDues();
+  const have = db.accounts.filter(a => !isLiab(a)), owe = db.accounts.filter(isLiab);
+  const assets = r2(have.reduce((s,a) => s + a.balance, 0));
+  const debt = r2(owe.reduce((s,a) => s + Math.max(0,a.balance), 0));
+  const net = r2(assets - debt);
+  const emis = owe.reduce((s,a) => s + (a.balance > 0 ? a.emi || 0 : 0), 0);
+  const free = owe.map(loanPlan).filter(p => p?.end).sort((a,b) => b.end - a.end)[0];
+  const dues = owe.filter(a => a.due && a.balance > 0 && daysTo(a.due) <= 30).sort((a,b) => a.due - b.due);
+  const stats = db.assets.map(assetStats), fund = stats.reduce((s,x) => s + x.saved, 0);
+  let lede = 'Add your bank accounts, cards and loans. Everything else here starts to make sense once it knows what you have.';
+  if (db.accounts.length) {
+    if (net < 0) lede = `You owe ${money(-net)} more than you have. ` +
+      (free ? `It clears by ${monthName(free.end)} if the EMIs keep going.` : 'Let’s chip at it.');
+    else lede = `You own ${money(assets)} and owe ${money(debt)}.` +
+      (free ? ` At this pace you’re debt-free by ${monthName(free.end)}.` : debt ? '' : ' Not a rupee owed. Lovely.');
+  }
+  const group = (heading, items) => items.length ? `<h3>${heading}</h3><div class="accs">${items.map(accCard).join('')}</div>` : '';
+  main.innerHTML = `<div class="fade fin">
+    <header class="page"><div class="eyebrow">Finance</div><h1>Net worth.</h1><p class="lede">${esc(lede)}</p></header>
+    ${db.accounts.length ? `<section class="nw card" aria-label="Net worth">
+      <div class="nw-n${net < 0 ? ' neg' : ''}">${money(net)}</div>
+      <div class="nw-split"><span class="have" style="flex:${Math.max(assets,0) || 0.0001}"></span><span class="owe" style="flex:${debt || 0.0001}"></span></div>
+      <div class="asset-figs">
+        <div><span class="odo-l">You have</span><b class="pos">${money(assets)}</b></div>
+        <div><span class="odo-l">You owe</span><b>${money(debt)}</b></div>
+        <div><span class="odo-l">EMIs a month</span><b>${money(emis)}</b></div>
+        <div><span class="odo-l">Payback fund</span><b class="pos">${money(fund)}</b></div>
+        <div><span class="odo-l">Debt-free</span><b>${free ? monthName(free.end) : debt ? '—' : 'Already'}</b></div>
+      </div></section>` : ''}
+    ${dues.length ? `<h3>Due in the next 30 days</h3><div class="tickets">${dues.map(dueTicket).join('')}</div>` : ''}
+    <div id="accList">${group('What you have',have)}${group('What you owe',owe)}</div>
+    ${stats.length ? `<a class="fund fund-row" href="#/assets">
+      <div class="fund-n"><span class="odo-l">Payback fund</span><b>${money(fund)}</b></div>
+      <div class="fund-link"><p>Money you didn’t spend because you already owned the thing. ${stats.filter(x => x.paid).length} of ${plural(stats.length,'purchase')} paid off.</p></div>
+      <span class="fund-go">↗</span></a>` : ''}
+    ${accountForm()}
+  </div>`;
+  bindAccountList();
+  bindAccountForm();
+}
+
 // STUB D3. The 30 positions and inclusive day-30 total follow Q14.
 // Full cycle calculation and final dial markup await finance-subscriptions.md.
 function renewalMeter(items,total){
@@ -2072,15 +2319,13 @@ function renewalMeter(items,total){
 function financeView(){const [route]=bindRoute();
  if(route==='money')return ledger();
  const config={
- accounts:['Net worth',amount+field('kind','Type',['Bank','Card','Loan','Cash'])+field('emi','EMI ₹','number')+field('due','Next due','date')],
  assets:['Kept',amount+field('due','Warranty ends','date')+field('document','Document reference')],
  subs:['The meter',amount+field('cycle','Cycle',['Monthly','Yearly','Weekly','Quarterly','Trial'])+field('due','Renews','date')],
  coupons:['Coupons',field('code','Code')+field('due','Expires','date')],
  plate:['Plate',amount+field('due','Date','date',today())+field('dish','Dish')+field('feedback','Feedback',['Love','Meh'])]
  };
  const [heading,fields]=config[route],items=financeItems(route);
- const total=route==='accounts'?money(items.reduce((n,x)=>n+((isLiab(x)||['Card','Loan'].includes(x.kind))?-1:1)*x.amount,0)):
- route==='assets'?money(sum(items)):'';
+ const total=route==='assets'?money(sum(items)):'';
  if(route==='subs'){
   const upcoming=items.filter(x=>x.due>=today()&&x.due<=addDays(today(),30));
   return title('Subscriptions',heading)+renewalMeter(items,sum(upcoming))+form(route,nameField+fields)+
@@ -2108,6 +2353,7 @@ page.oninput=e=>{
 };
 
 page.onsubmit=e=>{
+ if(!e.target.dataset.add)return;
  e.preventDefault();
  const [k,id]=e.target.dataset.add.split(':');
  const x={...Object.fromEntries(new FormData(e.target)),id:uid()};
@@ -2335,8 +2581,10 @@ page.onclick=e=>{
     const form=$('#txnForm');
     if(form && (form.elements.name.value||form.elements.amount.value||form.elements.category.value))return;
     if($('#quickInput')?.value||$('#qDate')?.value||$('#qTime')?.value)return;
+    if($('#accForm') && ($('#accForm').matches(':focus-within') || $('#accForm').elements.name.value ||
+      $('#accForm').elements.balance.value || $('.acc-pay:not([hidden])')))return;
     displayDay=next;
-    if(['#/today','#/money','#/money/savings'].includes(location.hash))render();
+    if(['#/today','#/money','#/money/savings','#/accounts'].includes(location.hash))render();
   };
   addEventListener('pageshow',resumeDay);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeDay()});

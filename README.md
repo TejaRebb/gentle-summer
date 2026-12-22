@@ -21,7 +21,7 @@ Use `https://gentlesummer.com` consistently. The old GitHub Pages address, local
 
 ### What works and where to edit
 
-The first five screens in the planned 25-screen reconstruction are Today, Tasks, Notes with Notebooks, Calendar, and Watchlist. App savings is an additional feature. Several other routes are previews. A route rendering successfully does not mean its business rules are complete.
+The first six screens in the planned 25-screen reconstruction are Today, Tasks, Notes with Notebooks, Calendar, Watchlist and Net worth. App savings is an additional feature. Several other routes are previews. A route rendering successfully does not mean its business rules are complete.
 
 | Route | Current scope | Main files under `Marginalia/wwwroot` |
 | --- | --- | --- |
@@ -34,7 +34,8 @@ The first five screens in the planned 25-screen reconstruction are Today, Tasks,
 | [Watchlist](https://gentlesummer.com/#/watch/movie) | Five queues, catalogue lookup, posters, cinema bookings, priority, episode progress, ratings and Undo | `app.js` → `viewWatch`, `watch.css`, `watch-shelf.css`, `cin-book2.css` |
 | Watched and travel | Partial catalogue and map experiences | `app.js` and related styles |
 | Cinemas, restaurants, grocery and vouchers | Partial entry and integration flows | Corresponding JS and CSS in the web root |
-| Accounts, money, subscriptions, assets, coupons and Plate | Finance previews. Automatic dues and full subscription rules remain incomplete. | `app.js` → `financeView`, `finance.css` and screen styles |
+| [Net worth](https://gentlesummer.com/#/accounts) | Seven account types, net balances, scheduled interest and EMI entries, repayments, due tickets and Payback fund. See the [screen guide](03-finance-net-worth-status.md). | `app.js` → `viewAccounts`, `processDues` and `finance.css` |
+| Money, subscriptions, assets, coupons and Plate | Finance previews. Full subscription rules remain incomplete. | `app.js` → `financeView`, `finance.css` and screen styles |
 | `#/vault` | Locked placeholder. Never store credentials or card data here. | `vault.js` |
 
 ### Architecture and data flow
@@ -81,6 +82,7 @@ Run from the repository root with a modern Node.js installation, Python 3 and th
 node build-public.mjs
 node verify-public.mjs
 node verify-mobile.mjs
+node verify-net-worth.mjs
 python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 ```
 
@@ -97,6 +99,7 @@ git pull --ff-only origin main
 node build-public.mjs
 node verify-public.mjs
 node verify-mobile.mjs
+node verify-net-worth.mjs
 git worktree add --detach ../gentle-summer-release origin/gh-pages
 rsync -av --delete --exclude=.git --exclude=CNAME dist/ ../gentle-summer-release/
 git -C ../gentle-summer-release add -A
@@ -213,6 +216,7 @@ cd ..
 node build-public.mjs
 node verify-public.mjs
 node verify-mobile.mjs
+node verify-net-worth.mjs
 ```
 
 The integration checks simulate external responses and use isolated test data.
