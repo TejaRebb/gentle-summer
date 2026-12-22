@@ -11,18 +11,19 @@ Paste this paragraph into the next chat and attach the next screen’s reference
 The first mobile release used source `d6bf77e` and Pages commit `f7548f4`. The v1.0.0 follow-up softens controls and panels and introduces automatic release numbering. Continue from the tip of `preview/mobile-refinement`. The release uses a separate commit on `gh-pages`. Check the remote refs and deployed assets before reporting what is live. Keep `main` unchanged for this release.
 
 - Today and Tasks share the compact entry row. Keep Today’s field free of placeholder text, the accessible New task label and the date and time controls. The phone header and the desktop sidebar share the sun mark and three-colour rule.
-- Money shows a daily running total and a horizontal category chart. Both use ledger prices and exclude transfers. The first three transactions are visible immediately. Preserve the heading gesture for the private view and the slash shortcut that expands transaction entry.
+- The Money redesign is a preview after v1.0.0. It uses the Expeckly reference for the chart, action buttons, category bars and budget gauge. Keep the heading gesture and the slash shortcut for entry.
 - No schema or storage-key changes are needed. A preview domain and the live domain have separate browser data.
-- Check `verify-public.mjs`, `verify-mobile.mjs` and `verify-net-worth.mjs` against a fresh build. The mobile suite checks 21 routes at six widths, control and panel radii and straight ledger rows at 390px, theme switching, offline restart, transaction undo, category display and private savings. Net worth covers both themes at 14 widths. Physical Android and iOS checks remain open.
+- Check `verify-public.mjs`, `verify-mobile.mjs`, `verify-money.mjs` and `verify-net-worth.mjs` against a fresh build. The mobile suite checks 21 routes at six widths, control and panel radii and straight ledger rows at 390px, theme switching, offline restart, transaction undo, category display and private savings. Net worth covers both themes at 14 widths. Physical Android and iOS checks remain open.
 
 ## Net worth checkpoint
 
-[Net worth](03-finance-net-worth-status.md) is screen 6 of 25. The account screen uses the same transaction helpers as Money. Keep interest as an expense and repayments as transfers. Preserve automatic processing on Finance renders, the existing App savings route and the compact mobile shell. When implementing This month, merge the shared finance styles and keep the private book controls. See the screen report for assumptions about Kept and payoff estimates.
+[Net worth](03-finance-net-worth-status.md) is screen 6 of 25. The account screen uses the same transaction helpers as Money. Keep interest as an expense and repayments as transfers. Preserve automatic processing on Finance renders, the existing App savings route and the compact mobile shell. Keep the shared account helpers and the private book controls when updating This month. See the screen report for assumptions about Kept and payoff estimates.
 
 ## Money and private wishlist
 
-- The Money overview shows the monthly ledger trend, latest three entries, expense categories and links to Net worth and Real savings. Add transaction expands inline. Preserve the Money heading interaction and local screen lock in savings.js. The private screen is never a hash route. Lock on navigation, page hide and inactivity. Keep private values out of the public ledger, links, and toast messages.
-- Transactions still store the actual paid amount. Money displays deal.usual and budgets against it. Only applyTxn updates the account with actual amounts. Keep previous deal.aside as historical metadata.
+- The Money dashboard in money.js and money.css includes a daily chart, four recent entries, search, category filters, budgets, Net worth and Real savings. Add and edit use a bottom sheet on phones and a compact dialog on desktop. Preserve the Money heading interaction and local screen lock in savings.js. The private screen is never a hash route. Lock on navigation, page hide and inactivity. Keep private values out of the public ledger, links, and toast messages.
+- For ordinary expenses and comparisons entered via Paid less? (`deal.scope === "ledger"`), Money uses actual spending. Show the gap under Discounts. Older deals and private book comparisons have no public scope. Keep their ledger and budget value at `deal.usual` and exclude their gaps from Discounts. Both kinds of deal count toward virtual wishes. Account posting always uses the actual payment through applyTxn. Preserve historical deal.aside metadata.
+- Transfers are separate from income and expense totals. Reverse edits before reposting, restore state if a public browser save fails and preserve linked cinema visits. Monthly limits live in db.budgets.envelopes with an empty category name for the overall limit. Preserve earlier recurring category keys. See README for gauge rules.
 - db.wishes is a priority list with targets in hundredths. Claimed wishes consume their target first. Open wishes share the remaining discounts from the top down. Derive progress again after edits, removals or undo. The unrelated db.realSavings holds signed entries in hundredths for the manual tracker at #/money/reserve.
 - db.bookLock controls screen access. It does not encrypt stored data or exports. Keep the disclosure visible during setup. Run the mobile test in a disposable profile.
 
@@ -32,7 +33,7 @@ Every production push must get a new version. Fetch `origin/gh-pages` and use `n
 
 - At 980px and below, mobile.css and mobile.js provide a dock, a More dialog using the existing navigation and a single-pane note editor. Check touch controls, date entry and safe areas when adding screens.
 - Keep the original serif headings, italic Daybook summaries, monospaced labels and system sans stack in styles.css. Use the shared corner sizes in mobile.css. Small markers use 3px, buttons and fields use 6px, and panels use 10px. The More sheet rounds only its top corners to 12px. Keep the phone header, bottom navigation, ledger rows and dividers straight. Keep phone page headings around 21–24px and body text around 13–14px. Keep the larger wordmark, theme toggle and touch targets. The dock indicator follows the active route. Press ripples, page transitions and sheet entrances respect reduced motion. Drag the header down to dismiss More. The task filter row scrolls horizontally to reveal the active filter.
-- The public build generates sw.js using pwa/worker.js, the versioned list of 36 CSS and JS files, HTML, icons and manifest. Keep new assets in the build list. Close all app windows and reopen after an online update to activate a waiting worker. The local .NET server remains separate.
+- The public build generates sw.js using pwa/worker.js, the versioned list of 38 CSS and JS files, HTML, icons and manifest. Keep new assets in the build list. Close all app windows and reopen after an online update to activate a waiting worker. The local .NET server remains separate.
 - Keep marginalia.v1 compatible. Public saves write synchronously to localStorage and request persistence when supported. Clearing site data can erase entries. See README for backup and installation steps.
 - verify-mobile.mjs runs against dist with an isolated persistent Chromium profile. It tests touch feedback, reduced motion, sheet dismissal, a next-day offline restart, a second offline entry, failed writes, note editing and 21 routes at six widths from 320px to 768px. Set PHONE_PREVIEW to an existing folder to capture screenshots.
 
@@ -102,6 +103,7 @@ git fetch origin gh-pages
 node build-public.mjs --release
 node verify-public.mjs
 node verify-mobile.mjs
+node verify-money.mjs
 node verify-net-worth.mjs
 ```
 

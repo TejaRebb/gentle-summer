@@ -87,17 +87,18 @@ try{
  await goto('calendar');assert.match(await p.innerText('.eyebrow'),/calendar · week/i)
  await goto('money')
  async function add(name,amount,kind){
-  const f=p.locator('form[data-add=transactions]')
+  await p.click('.flow-top [data-new='+kind+']')
+  const f=p.locator('#txnForm')
   await f.locator('[name=name]').fill(name)
   await f.locator('[name=amount]').fill(String(amount))
-  await f.locator('[name=kind]').selectOption(kind,{force:true})
   await save(()=>f.locator('button.primary').click())
  }
  await add('Tea',33,'Expense');assert.equal((await server()).txns.at(-1).amount,33)
  await add('Salary',100,'Income');assert.equal((await server()).txns.at(-1).type,'in')
  console.log('Quick capture, checklist, note to tasks, calendar and ledger passed')
  async function submit(kind,fields){
-  const f=p.locator('form[data-add^="'+kind+'"]')
+  if(kind==='transactions')await p.click('.flow-top [data-new=Expense]')
+  const f=p.locator(kind==='transactions'?'#txnForm':'form[data-add^="'+kind+'"]')
   for(const [k,v] of Object.entries(fields)){
    const el=f.locator('[name='+k+']')
    if(await el.evaluate(e=>e.tagName)==='SELECT')await el.selectOption(v,{force:true})

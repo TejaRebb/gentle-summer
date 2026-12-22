@@ -1120,19 +1120,14 @@ function bindEditor(n,book,rerender) {
 
 function mount(fn){
  main.innerHTML='<div class="fade">'+fn()+'</div>';
- const txn=$('form[data-add=transactions]');if(txn)txn.id='txnForm';
 }
 const viewTravel=()=>travelScreen();
-const viewMoney=()=>mount(financeView),viewAssets=viewMoney,viewSubs=viewMoney,viewCoupons=viewMoney,viewPlate=viewMoney;
+const viewAssets=()=>mount(financeView),viewSubs=viewAssets,viewCoupons=viewAssets,viewPlate=viewAssets;
 function makeTask(parsed){
  return {...parsed,id:uid(),created:Date.now(),remind:!!parsed.due,done:false,notified:false,blockedBy:[],subs:[]};
 }
 function ledgerRows(){
  return (db.txns||[]).map(t=>({...t,due:day(t.at||t.due),name:t.note??t.name,category:t.cat??t.category,kind:({in:'Income',out:'Expense',xfer:'Transfer'})[t.type]||t.kind}));
-}
-function envelopes(month){
- const b=db.budgets||{};
- return [...Object.entries(b).filter(([,v])=>typeof v==='number').map(([name,amount])=>({name,amount})),...(b.envelopes||[]).filter(x=>x.month===month)];
 }
 function financeItems(route){
  const items=db[route]||[];
@@ -1163,16 +1158,6 @@ function addEntry(k,x,id){
   db.subs.push({id:x.id,name:x.name,amount:x.amount,cycle:trial?'monthly':x.cycle.toLowerCase(),next,trialEnd:trial?next:null,start:Date.now(),created:Date.now(),paused:false,warned:0,spine:db.subs.length%SPINES});break;
  }
  case 'assets':db.assets.push({...x,cost:x.amount,uses:[],created:Date.now(),spine:db.assets.length%SPINES});break;
- case 'budgets':db.budgets??={};if(x.name==='envelopes'||x.name==='__proto__')return toast('Choose another category.');db.budgets[x.name]=x.amount;break;
- case 'transactions':{
-  if(!x.due)return toast('Choose a date.');
-  if(!Number.isFinite(x.amount)||x.amount<=0)return toast('Enter an amount greater than zero.');
-  db.txns??=[];
-  const t=addTxn({id:x.id,note:x.name,amount:x.amount,at:fromIso(x.due),cat:x.category,type:x.kind==='Expense'?'out':'in',accountId:x.accountId});
-  if(x.cinema&&t.type==='out'&&x.category.trim().toLowerCase()==='entertainment'){
-   t.cinemaId=x.cinema;t.visitId=uid();window.cinemaSyncVisit(db,t);
-  }break;
- }
  case 'visits':
   (db.visits??=[]).push({...x,parent:arg});db.txns??=[];
   addTxn({note:x.name,type:'out',cat:'Entertainment',amount:x.amount,cinemaId:arg,visitId:x.id});
@@ -1195,17 +1180,6 @@ function addEntry(k,x,id){
  default:(db[k]??=[]).push(x);
  }
  const stored=save();
- if(k==='transactions'){
-   if(stored===false){
-     removeTxn(db.txns.find(t=>t.id===x.id));
-     if(db.visits)db.visits=db.visits.filter(v=>v.tx!==x.id);
-     return;
-   }
-   if(x.due.slice(0,7)!==(arg||today().slice(0,7)))location.hash='#/money/'+x.due.slice(0,7);
-   else render();
-   toast('Transaction added',x.name+' · '+cash(x.amount));
-   return;
- }
  render();if(stored!==false)toast('Added.');
 }
 
@@ -2044,99 +2018,6 @@ function travel(){const [,arg,sub]=bindRoute();
 const amount=field('amount','Amount ₹','number'),nameField=field('name','Name');
 const sum=items=>items.reduce((total,x)=>total+Number(x.amount),0);
 const cash=n=>money(n,Number.isInteger(n)?0:2);
-// Plot cumulative ledger amounts only. Transfers move money between accounts.
-function ledgerTrend(tx,month){
- const end=new Date(fromIso(month+'-01'));
- end.setMonth(end.getMonth()+1,0);
- const daily=Array(end.getDate()+1).fill(0);
- let lastDay=0;
- for(const t of tx){
-   const i=Number(t.due.slice(-2));
-   lastDay=Math.max(lastDay,i);
-   daily[i]+=t.kind==='Income'?+t.amount:t.kind==='Expense'?-t.amount:0;
- }
- if(month===today().slice(0,7))daily.length=Math.max(new Date().getDate(),lastDay)+1;
- for(let i=1;i<daily.length;i++)daily[i]+=daily[i-1];
- const hi=Math.max(...daily),lo=Math.min(...daily);
- const y=v=>hi===lo?29:52-46*(v-lo)/(hi-lo);
- const points=daily.map((v,i)=>240*i/(daily.length-1)+','+y(v)).join(' ');
- return `<svg class="ledger-trend" viewBox="0 0 240 58" preserveAspectRatio="none" role="img" aria-label="Running monthly total by day, from zero to ${cash(r2(daily.at(-1)))}">
-   <path d="M0 ${y(0)}H240" stroke="var(--muted)" opacity=".55" stroke-dasharray="3 5"/>
-   <polyline points="${points}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="bevel" vector-effect="non-scaling-stroke"/>
- </svg>`;
-}
-
-function spendingBreakdown(tx,spent){
- const totals=new Map();
- for(const t of tx)if(t.kind==='Expense'){
-   const key=String(t.category||'').trim()||'Uncategorized';
-   totals.set(key,(totals.get(key)||0)+Number(t.amount));
- }
- const groups=[...totals].sort((a,b)=>b[1]-a[1]);
- if(groups.length>5)groups.push(['Remaining categories',groups.splice(4).reduce((s,g)=>s+g[1],0)]);
- const colors=['var(--accent)','#e39a51','#758570','#567c91','#9e7c8e'];
- const bars=groups.map(([,n],i)=>`<i style="--category:${colors[i]};flex:${100*n/spent}"></i>`).join('');
- return `<section class="money-card breakdown"><h2>Spending by category</h2>
-   <div class="spending-bar" aria-hidden="true">${bars}</div>
-   ${groups.map(([name,n],i)=>`<div class="spending-item"><i style="--category:${colors[i]}"></i><span>${esc(name)}</span><b>${cash(r2(n))}</b></div>`).join('')}</section>`;
-}
-
-function ledger(){
- const [,arg]=bindRoute();
- const month=/^\d{4}-(0[1-9]|1[012])$/.test(arg)?arg:today().slice(0,7);
- const shift=n=>{const d=new Date(month+'-01');d.setUTCMonth(d.getUTCMonth()+n);return 'money/'+d.toISOString().slice(0,7)};
- // Project the book price without changing the cash posted to the account.
- const tx=ledgerRows().filter(x=>x.due?.slice(0,7)===month).map(x=>
-   x.kind==='Expense'&&x.deal?.usual>x.amount?{...x,amount:+x.deal.usual}:x
- ).reverse().sort((a,b)=>b.due.localeCompare(a.due));
- const income=r2(sum(tx.filter(x=>x.kind==='Income'))),spent=r2(sum(tx.filter(x=>x.kind==='Expense')));
- const current=month===today().slice(0,7);
- const date=current?today():month+'-01';
- const budgets=envelopes(month);
- const trend=ledgerTrend(tx,month);
- const arrow='<i aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 13V3m-4 4 4-4 4 4"/></svg></i>';
- const summary=`<header class="page">
-   <div class="money-toolbar"><h1>Money</h1>
-     <nav class="month-switch" aria-label="Ledger month">
-       <a aria-label="Previous month" href="#/${shift(-1)}">‹</a>
-       <b>${monthName(fromIso(month+'-01'))}</b>
-       <a aria-label="Next month" href="#/${shift(1)}">›</a>
-     </nav>
-   </div>
-   <div class="money-card flow">
-     <div class="flow-top"><div><span>Ledger balance</span><strong>${cash(r2(income-spent))}</strong></div>${trend}</div>
-     <div class="flow-rows">
-       <div>${arrow}Income <b>${cash(income)}</b></div>
-       <div class="expense">${arrow}Spent <b>${cash(spent)}</b></div>
-     </div>
-     ${income>0?`<div class="kept">Income kept <b>${Math.round(100*(income-spent)/income)}%</b></div>`:''}
-     ${current?'':'<a class="reset-month" href="#/money">Back to this month →</a>'}
-   </div>
- </header>`;
- const entry=`<details class="txn-entry"><summary>Add transaction</summary>`+
- form('transactions',nameField+amount.replace('<input','<input inputmode="decimal"')+field('kind','Type',['Expense','Income'])+field('category','Category')+'<label>Account<select name="accountId">'+window.mgAccOpts()+'</select></label>'+field('due','Date','date',date)+(db.cinemas.length?'<label hidden id="cinemaChoice">Cinema<select name="cinema"><option value="">None</option>'+db.cinemas.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select></label>':''),'Add transaction')+'</details>';
- const rows=tx.map(x=>`<div class="row">
-   <span><b>${esc(x.name||x.category||x.kind)}</b><small>${esc([new Date(fromIso(x.due)).toLocaleDateString('en-IN',{day:'numeric',month:'short'}),x.category].filter(Boolean).join(' · '))}</small></span>
-   <span class="txn-value ${x.kind==='Income'?'income':x.kind==='Expense'?'expense':''}"><b>${cash(+x.amount)}</b><small>${esc(x.kind)}</small></span>
-   <button class="lbl" data-act="remove:${esc(x.id)}" aria-label="Remove ${esc(x.name||x.kind)}" title="Remove transaction">
-     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>
-   </button></div>`);
- const transactions=`<section class="money-card txn-list"><h2>Transactions</h2>
-   ${rows.slice(0,3).join('')||'<p class="muted">No transactions this month.</p>'}
-   ${rows.length>3?`<details class="more-transactions"><summary><span>${plural(rows.length-3,'more transaction')}</span><span>Show fewer transactions</span></summary>${rows.slice(3).join('')}</details>`:''}</section>`;
- const links=`<nav class="money-card money-links" aria-label="Finance">
-   <a href="#/accounts">Net worth <span>Accounts ›</span></a>
-   <a class="reserve-link" href="#/money/reserve">Real savings <span>View balance ›</span></a>
- </nav>`;
- const budget=`<details class="money-card envelope-panel"><summary>Budget envelopes <span>${budgets.length||'None set'}</span></summary>`+
-   form('budgets',field('name','Category')+amount+field('month','Month','month',month))+
-   list(budgets,x=>{const used=sum(tx.filter(t=>t.category===x.name&&t.kind==='Expense'));return row(x.name,ring(used,x.amount)+money(used)+' / '+money(x.amount))})+'</details>';
- return `<div class="money-page">${summary}<div class="money-grid">
-   <div>${entry}${transactions}</div>
-   <div>${spent>0?spendingBreakdown(tx,spent):''}${budget}${links}</div>
- </div></div>`;
-
-}
 // Finance · Net worth
 function loanPlan(a) {
   if (!isLiab(a) || !(a.emi > 0) || a.balance <= 0) return null;
@@ -2390,7 +2271,6 @@ function renewalMeter(items,total){
  return '<div class="meter"><div class="meter-dial"><svg class="dial" viewBox="0 0 280 280" aria-label="Renewals over the next 30 days" role="img"><circle class="track" cx="140" cy="140" r="106"/>'+ticks+orbs+'<text class="today-l" x="140" y="10">TODAY</text><text class="c-name" x="140" y="146">30 days</text></svg></div><div><span class="odo-l">Upcoming renewals</span><span class="odo-n">'+money(total)+'</span></div></div>';
 }
 function financeView(){const [route]=bindRoute();
- if(route==='money')return ledger();
  const config={
  assets:['Kept',amount+field('due','Warranty ends','date')+field('document','Document reference')],
  subs:['The meter',amount+field('cycle','Cycle',['Monthly','Yearly','Weekly','Quarterly','Trial'])+field('due','Renews','date')],
@@ -2414,10 +2294,6 @@ page.oninput=e=>{
  if(e.target.id==='watchedInput'){
   for(const el of $$('#catalogCards article',page))el.hidden=!el.textContent.toLowerCase().includes(e.target.value.toLowerCase());
   return;
- }
- if($('#cinemaChoice')){
-  const form=e.target.form;
-  if(form?.dataset.add==='transactions')$('#cinemaChoice').hidden=form.elements.category.value.trim().toLowerCase()!=='entertainment'||form.elements.kind.value!=='Expense';
  }
  if(e.target.id==='apSearch'){
   page.querySelectorAll('[data-brand]').forEach(el=>el.hidden=!el.dataset.brand.toLowerCase().includes(e.target.value.trim().toLowerCase()));
@@ -2461,10 +2337,6 @@ page.onclick=e=>{
   if(db.watchlist.some(x=>x.rewatch&&x.title.toLowerCase()===w.title.toLowerCase()))return toast('Already queued',w.title);
   return queueWatch(w,true);
  case 'rate':{const rating=prompt('Rating out of 10');if(!rating||!(+rating>=0&&+rating<=10))return;w.rating=rating+'/10';break}
- case 'remove':{
-  const txn=find('txns'),source=db;removeTxn(txn);
-  toast('Removed',txn.note||txn.name,[{label:'Undo',fn:()=>{if(source===db){addTxn(txn);save();render()}}}]);break;
- }
  case 'importPlate':for(const x of db.plate||[])if(!db.restaurants.some(r=>r.name===x.name))db.restaurants.push({id:uid(),name:x.name,cuisine:''});break;
  default:return;
  }
@@ -2508,8 +2380,9 @@ page.onclick=e=>{
     else if (view === 'travel') { try { viewTravel(a, b); } catch (err) { console.error(err); main.innerHTML = `<pre style="white-space:pre-wrap;color:#b3261e;padding:24px">${esc(err.stack || err)}</pre>`; } }
     else if (view === 'subs') viewSubs();
     else if (view === 'money') {
-      if(a!=='reserve')viewMoney(a);
-      window.bindMoneyBooks({main,db,uid,esc,cash,today,fromIso,ledgerRows,addTxn,applyTxn,save,render,accOpts},a==='reserve');
+      const ctx={main,db,uid,esc,cash,today,fromIso,ledgerRows,addTxn,applyTxn,save,render,accOpts};
+      if(a!=='reserve')window.mountMoney({...ctx,isCurrent:()=>ctx.db===db,cur,monthName,shortDate,accName,accById,toast,removeTxn},a);
+      window.bindMoneyBooks(ctx,a==='reserve');
     }
     else if (view === 'assets') viewAssets();
     else if (view === 'coupons') viewCoupons();
@@ -2629,7 +2502,7 @@ page.onclick=e=>{
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e' && /^#\/(notes|notebooks\/)/.test(location.hash)) {
       e.preventDefault(); previewMode = !previewMode; render(); return;
     }
-    if($('.book-modal[open]')||$('.private-book'))return;
+    if($('.book-modal[open],.money-sheet[open],.private-book'))return;
     const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName);
     if (e.key === 'Escape' && typing) { document.activeElement.blur(); return; }
     if (typing || e.ctrlKey || e.metaKey || e.altKey || $('#helpDlg').open || !keysOn) return;
@@ -2650,9 +2523,8 @@ page.onclick=e=>{
     else if (k === 't') { e.preventDefault(); focusQuick(); }
     else if (k === '/') {
       e.preventDefault();
-      const entry=$('.txn-entry');
-      if(entry)entry.open=true;
-      ($('#rfSearch') || $('#watchedInput') || $('#txnForm [name=amount]') || $('#quickInput'))?.focus();
+      if($('.money-page'))return $('[data-new=Expense]').click();
+      ($('#rfSearch') || $('#watchedInput') || $('#quickInput'))?.focus();
     }
     else if (e.key === '?') $('#helpDlg').showModal();
   });
@@ -2662,8 +2534,7 @@ page.onclick=e=>{
   const resumeDay=()=>{
     const next=today();
     if(next===displayDay)return;
-    const form=$('#txnForm');
-    if(form && (form.elements.name.value||form.elements.amount.value||form.elements.category.value))return;
+    if($('.money-sheet[open]'))return;
     if($('#quickInput')?.value||$('#qDate')?.value||$('#qTime')?.value)return;
     if($('#accForm') && ($('#accForm').matches(':focus-within') || $('#accForm').elements.name.value ||
       $('#accForm').elements.balance.value || $('.acc-pay:not([hidden])')))return;

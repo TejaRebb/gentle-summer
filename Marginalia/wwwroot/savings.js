@@ -190,7 +190,7 @@ window.bindMoneyBooks = function(ctx,reserve){
      '<fieldset>'+text('name','Purchase name','',true)+text('category','Category · optional')+'<div class="bk-pair">'+date()+select('account','Paid from',accOpts(''))+'</div></fieldset>')+
      '<div class="bk-pair">'+amount('usual','Usual price (₹)',existing?.deal.usual)+amount('paid','Actually paid (₹)',existing?.amount)+'</div>'+
      text('method','How you saved · optional',existing?.deal.method)+
-     '<output aria-live="polite"></output><p>The ledger shows the usual price. Only the paid amount comes out of the selected account.</p>',
+     '<output aria-live="polite"></output><p>'+(existing?.deal.scope==='ledger'?'Saving here moves this comparison into the private book. ':'')+'The ledger shows the usual price. Only the paid amount comes out of the selected account.</p>',
      existing?'Save changes':'Save purchase',data=>{
        const paid=cents(data.paid),usual=cents(data.usual);
        if(!positive(data.paid)||!positive(data.usual)||usual<=paid)return 'Usual price must be higher than what you paid.';

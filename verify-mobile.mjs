@@ -38,10 +38,12 @@ async function checkCorners(route){
     const issues=[]
     for(const [selector,radius] of [
       ['.phone-top,#mobileDock,.txn-list .row','0px'],
-      ['.flow-rows i,.spending-item i,.task.line .check','3px'],
-      ['.phone-add,.txn-entry:not([open]) summary,#taskSearch,#newNote,#txnForm .btn,#accForm .btn','6px'],
-      ['.daybook .write,.money-card.flow,#todayTasks .blank,#accForm,.txn-entry[open]','10px'],
-      ['.txn-entry[open] summary','10px 10px 0px 0px'],
+      ['.task.line .check','3px'],
+      ['.phone-add,#taskSearch,#newNote,#accForm .btn','6px'],
+      ['.daybook .write,#todayTasks .blank,#accForm','10px'],
+      ['.money-page .money-card','12px'],
+      ['.money-sheet[open]','15px 15px 0px 0px'],
+      ['#txnForm .btn','7px'],
       ['#mobileMenu[open]','12px 12px 0px 0px']
     ]){
       for(const el of document.querySelectorAll(selector)){
@@ -98,9 +100,9 @@ try{
   assert.ok(await page.isVisible('.menu-head .app-version'))
   await checkCorners('More')
   await tap('#mobileMenu a[data-view=money]')
-  await page.waitForSelector('.txn-entry summary')
+  await page.waitForSelector('.flow-top [data-new=Expense]')
   const enter=async(name,amount)=>{
-    await tap('.txn-entry summary')
+    await tap('.flow-top [data-new=Expense]')
     await checkCorners('Transaction entry')
     await page.fill('#txnForm [name=name]',name)
     await page.fill('#txnForm [name=amount]',amount)
@@ -115,7 +117,8 @@ try{
   await snap('money')
   await checkCorners('Money')
   assert.equal(await page.locator('.spending-bar i').count(),1)
-  await tap('.txn-list button svg')
+  await tap('.txn-list .row')
+  await tap('.m-remove')
   assert.equal(await page.locator('.txn-list .row').count(),0)
   await tap('#toasts button')
   await page.waitForSelector('.txn-list .row')
@@ -132,7 +135,9 @@ try{
   await tap('#mobileDock a[href="#/money"]')
   assert.match(await page.innerText('.txn-list'),/Bus ticket/)
   assert.match(await page.innerText('.txn-list'),/275.50/)
+  await tap('.flow-top [data-new=Expense]')
   assert.equal(await page.inputValue('#txnForm [name=due]'),'2026-12-17')
+  await tap('.m-title button')
   await enter('Train','100')
   await page.reload()
   await page.waitForSelector('.txn-list')
@@ -176,7 +181,7 @@ try{
   assert.deepEqual(wide,[])
   await page.setViewportSize({width:390,height:844})
   await page.goto(base+'#/money/savings')
-  await page.waitForSelector('.txn-entry summary')
+  await page.waitForSelector('.flow-top [data-new=Expense]')
   const db=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('marginalia.v1')))
   const click=op=>tap('[data-book="'+op+'"]')
   const submit=async data=>{
@@ -195,7 +200,7 @@ try{
     await page.waitForSelector('.private-book')
   }
   const hidden=async()=>{
-    await page.waitForSelector('.txn-entry summary')
+    await page.waitForSelector('.flow-top [data-new=Expense]')
     assert.doesNotMatch(await page.innerText('body'),/Quiet savings|Wishlist|Track savings|Handset|₹700|₹1,300|Voucher used/i)
   }
   await hidden()
@@ -295,7 +300,7 @@ try{
     localStorage.setItem('marginalia.v1',JSON.stringify(d))
   })
   await page.reload()
-  await page.locator('.more-transactions summary').click()
+  if(await page.isVisible('.m-more'))await tap('.m-more')
   await page.locator('.txn-list').getByText('₹999',{exact:true}).waitFor()
   await unlock()
   await click('receipts')

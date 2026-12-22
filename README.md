@@ -36,7 +36,7 @@ The first six screens in the planned 25-screen reconstruction are Today, Tasks, 
 | Watched and travel | Partial catalogue and map experiences | `app.js` and related styles |
 | Cinemas, restaurants, grocery and vouchers | Partial entry and integration flows | Corresponding JS and CSS in the web root |
 | [Net worth](https://gentlesummer.com/#/accounts) | Seven account types, net balances, scheduled interest and EMI entries, repayments, due tickets and Payback fund. See the [screen guide](03-finance-net-worth-status.md). | `app.js` → `viewAccounts`, `processDues` and `finance.css` |
-| `#/money`, `#/money/YYYY-MM` | Monthly ledger balance, daily trend, income and spending, expandable entries, categories and budget envelopes | `app.js` → `ledger`, `ledgerTrend`, `spendingBreakdown` and `mobile.css` |
+| `#/money`, `#/money/YYYY-MM` | Daily trend, expenses, income, transfers, discounts, filters and monthly budgets | `money.js`, `money.css` and the account helpers in `app.js` |
 | `#/money/reserve` | Real savings, recorded manually | `savings.js`, `finance.css` |
 | Subscriptions, assets, coupons and Plate | Finance previews. Full subscription rules remain incomplete. | `app.js` → `financeView`, `finance.css` and screen styles |
 | `#/vault` | Locked placeholder. Never store credentials or card data here. | `vault.js` |
@@ -85,6 +85,7 @@ Run from the repository root with a modern Node.js installation, Python 3 and th
 node build-public.mjs
 node verify-public.mjs
 node verify-mobile.mjs
+node verify-money.mjs
 node verify-net-worth.mjs
 python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 ```
@@ -106,6 +107,7 @@ git rev-parse HEAD
 node build-public.mjs --release
 node verify-public.mjs
 node verify-mobile.mjs
+node verify-money.mjs
 node verify-net-worth.mjs
 git worktree add --detach ../gentle-summer-release origin/gh-pages
 rsync -av --delete --exclude=.git --exclude=CNAME dist/ ../gentle-summer-release/
@@ -126,11 +128,17 @@ To roll back a release, restore the previous app changes on the source branch wh
 
 ### Money and savings
 
-The arrows beside **Money** change the month. Ledger balance equals income minus spending. The chart tracks this total by day. Transfers stay in transaction history and do not affect the chart or category totals. Expand the transaction list to see older entries. The category chart groups smaller categories when there are more than five.
+Use **Expense** or **Income** beside the balance. Enter the amount and a name or category, check the date and account, then save. Category suggestions are editable. Choose **Paid less?** on an expense to add the usual price and an optional note. For a ₹100 item bought for ₹80, enter ₹80 under Paid and ₹100 under Usual price. Spending and the account change by ₹80. Discounts shows ₹20. These comparisons are visible in Money and count once toward virtual wishlist progress.
 
-**Real savings** records manual deposits and withdrawals. Only record money you have already moved. The tracker does not initiate transfers or add to net worth.
+Tap a transaction to edit or delete it. Undo is available immediately after deletion. Changing the account, amount or direction reverses the original posting first. The two-arrow button records a transfer between accounts, or to or from Outside. Transfers change balances and appear in history but stay out of income, spending and budgets. The app records movements and never initiates payments.
 
-For expenses with a price comparison, Money and category budgets use the usual price. Account balances reflect the amount paid. The ledger is a budgeting view. Use actual payment records for reconciliation.
+The arrows beside **Money** change the month. Monthly balance equals income minus ledger spending. Drag across the chart to inspect the daily balance. Select **Spending** to see all expense categories and tap a category to filter the list. Search matches the name, category, account or amount within the selected month. Use **View all** for older rows.
+
+Tap **Budget** to set a monthly limit. Leave Category blank for the whole month. A whole-month limit takes priority on the gauge. With only category limits, the gauge measures spending in those categories against their combined limits. Tap a saved limit to change or remove it. Older recurring limits still apply unless overridden for that month.
+
+**Real savings** tracks money already set aside through manual deposits and withdrawals. Recording a discount never creates a deposit.
+
+Comparisons saved in the private book, including older comparisons, keep their paid amount and discount out of the dashboard. Their usual price appears in spending, budgets and the ledger. Accounts always use the amount paid. Saving a visible comparison from the private editor moves it to that book.
 
 The private wishlist uses virtual progress. Discounts fill open wishes in order. Reordering redistributes that progress. Marking an item bought consumes its share of virtual progress. Enter any actual expense separately. Removing a wish releases progress. Removing a comparison restores the actual price in Money. Previous set-aside marks are retained as history and never create deposits.
 
@@ -141,7 +149,7 @@ The private view uses a local PIN screen lock. Data in browser storage, exported
 1. Open [Gentle Summer](https://gentlesummer.com/) online. If you already have entries, save a backup through **More → Housekeeping → Export JSON** first.
 2. On iPhone, use Safari’s Share menu and choose **Add to Home Screen**. On Android, tap the install icon in the header or use Chrome’s **Install app** or **Add to Home screen**.
 3. Open the new icon online once so the app can cache its files. Check your entries. If the installed app starts empty, use **Import JSON** under Housekeeping to restore your backup. Import replaces the current data.
-4. Open **Money** and expand **Add transaction**. Enter a name and positive amount, check the date and type, then tap **Add transaction** to save. Confirm the row appears. If saving fails, keep the form open, free storage and retry. Use the month arrows to see older transactions.
+4. Open **Money** and tap **Expense**. Enter a name and positive amount, check the date and account, then tap **Add expense**. Confirm the row appears. If saving fails, keep the form open, free storage and retry. Use the month arrows to see older transactions.
 
 Use the same installed app each day. Public entries stay on that device in its browser storage. Private browsing, clearing site data, storage eviction or uninstalling may lose them. Keep regular JSON backups. There is no account sync. The app shell and ledger work offline after setup. External catalogues, map tiles and remote images still need connectivity.
 
@@ -230,6 +238,7 @@ cd ..
 node build-public.mjs
 node verify-public.mjs
 node verify-mobile.mjs
+node verify-money.mjs
 node verify-net-worth.mjs
 ```
 

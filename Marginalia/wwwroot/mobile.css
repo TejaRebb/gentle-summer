@@ -3,10 +3,6 @@
 .app-version{font:11px/1.4 var(--mono);color:var(--muted);white-space:nowrap}
 .shell>nav.toc .sub{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;justify-content:space-between}
 .menu-head .app-version{margin-left:4px;vertical-align:middle}
-.txn-list b,.txn-list small{display:block}
-.txn-list b{font-weight:500}
-.txn-list small{font-size:12px;color:var(--muted)}
-#main .txn-list .txn-value{flex:0 1 auto;min-width:0;text-align:right;font-variant-numeric:tabular-nums}
 #installHelp{max-width:min(410px,92vw);max-height:86dvh;overflow:auto;font-size:13px}
 #installHelp h2{font-size:28px;margin:10px 0}
 #installHelp .btn{width:100%;min-height:44px}
@@ -85,13 +81,7 @@
  #main form[data-add] .pk-btn{margin-top:7px;background:var(--surface)}
  #main form[data-add] .btn{font-size:13px;min-height:42px}
  #main form[data-add] .pk-native{min-height:0}
- #main #txnForm label:has([name=due]),#main #txnForm #cinemaChoice{grid-column:1/-1}
- #main #txnForm .btn{background:var(--ink);color:var(--bg)}
  #main .tabs a{min-height:40px;display:inline-flex;align-items:center;justify-content:center}
- #main .txn-list .row{gap:8px}
- #main .txn-list .lbl{min-height:40px;font-size:10px;padding-inline:4px}
- #main .txn-list span{overflow-wrap:anywhere}
- #main .txn-list b{font-size:13px}
  #main .rf-form :is(input,textarea,select),#main .editor textarea.body{font-size:14px}
  #toasts{left:14px;right:14px;bottom:calc(var(--dock-height) + 10px);align-items:center;pointer-events:none}
  #toasts .toast{width:min(100%,450px);min-width:0;pointer-events:auto;overflow-wrap:anywhere}
@@ -108,7 +98,6 @@
 }
 .notes-back,.phone-add{display:none}
 .month-switch b{text-align:center;min-width:74px;font:500 16px var(--serif)}
-.envelope-panel summary{cursor:pointer;font:18px var(--serif);padding:12px 0}
 @media(max-width:980px){
  #main .notes-v2 .notes-layout{display:grid;grid-template-columns:minmax(0,1fr);overflow:visible;gap:0}
  #main .notes-v2:not(.note-open) .editor,#main .note-open .page,#main .note-open .notes-layout>div:first-child{display:none}
@@ -141,8 +130,6 @@
  #main .daybook #quickInput{min-width:0;border-bottom:1px solid var(--line);max-width:calc(100% - 12px)}
  #main .daybook #quickInput:focus{border-color:var(--accent)}
  #main .daybook .syntax{display:none}
- #main #txnForm label:has([name=due]){display:flex;align-items:center;gap:10px;justify-content:space-between}
- #main #txnForm .dp-btn{margin:0;width:70%}
 }
 @media(max-width:420px){
  #main .cal-now i{display:none}
@@ -314,13 +301,6 @@
  #main form[data-add] label{font:10px/1.35 var(--mono)}
  #main form[data-add] :is(input:not(.pk-native),.pk-btn){height:42px;margin-top:5px;font:14px var(--sans);padding:8px 11px}
  #main form[data-add] .btn{min-height:43px;font-size:13.5px}
- #main #txnForm .dp-btn{margin-top:0}
- #main .txn-list .row{padding:10px 0;flex-wrap:nowrap}
- #main .txn-list .row>span{min-width:0}
- #main .txn-list .row .txn-value{max-width:40%}
- #main .txn-list .row b{font:500 14px/1.35 var(--sans)}
- #main .txn-list .row small{font-size:11px;margin-top:3px}
- #main .txn-list .muted{font-size:13px;margin:8px 0}
  #main .meter{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:14px;}
  #main .meter-dial{width:100%;max-width:210px}
  #main .odo-n{font-size:clamp(24px,7vw,36px)}
@@ -403,16 +383,15 @@ body :is(.btn,.toggle,.tabs a,.mode,.cur-seg,.td-seg,.wv-tog,.cal-nav,.toast but
 #main :is(.pk-btn,.w-f,.phone-add,.wc-go,.wc-x,.wc-cover,.w-aud-b,.rf-choices label,.cal-days b),
 #main form[data-add] :is(input:not(.pk-native),select,.pk-btn),
 #main #accForm :is(.pk-btn,input:not([type=checkbox])),
-#main .daybook #taskSearch,.book-modal :is(input,select),.txn-entry summary,.dp-d,.dp-nav{
+#main .daybook #taskSearch,.book-modal :is(input,select),.dp-d,.dp-nav{
  border-radius:var(--radius)
 }
 body :is(.mode-pill,.cur-seg button,.td-seg button,.wv-tog button,.cal-nav button,.pill,.hk-state,.sub-chip),
-#main :is(.task.line .check,.mg-meet,.n-stamp,.cal-live,.cal-next li:first-child i,.wbk-h i,.chap .lbl),
-.flow-rows i,.spending-item i{border-radius:var(--radius-small)}
+#main :is(.task.line .check,.mg-meet,.n-stamp,.cal-live,.cal-next li:first-child i,.wbk-h i,.chap .lbl){border-radius:var(--radius-small)}
 body :is(dialog,.toast,.hk-panel,.pk-pop,.wfind),
 #main :is(.card,.blank,.daybook .write,.nw,.acc,.sheet,.meter,.ticket,.bk article,.bk-hero,
  .dawn,.lane,.who-card,.tf-card,.cal-grid,.cal-next li,.wm-frame,.wbk-c,.notes-v2 .editor,.note-list .empty),
-#main #todayTasks .blank,#main #rsMap,.money-card.flow,.txn-entry[open]{
+#main #todayTasks .blank,#main #rsMap{
  border-radius:var(--radius-panel)
 }
 #main .notes-v2 .note-item{border-radius:var(--radius)}
@@ -425,7 +404,7 @@ body :is(.pk-pop,.hk-panel,.wfind,.toast){box-shadow:none}
 #main .notes-v2 .note-item.on{border-inline-start:3px solid var(--accent)}
 body :is(.pk-pop,.hk-panel,.wfind){border-color:var(--muted)}
 body .toast{border:1px solid var(--line)}
-:is(.section-icon,.day-icon,#mobileDock svg,.phone-top svg,.txn-list svg,.flow-rows svg){
+:is(.section-icon,.day-icon,#mobileDock svg,.phone-top svg){
  stroke-linejoin:round;stroke-linecap:round
 }
 :where(a,button,summary,input,select,textarea):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -533,88 +512,9 @@ body .toast{border:1px solid var(--line)}
  #main .daybook .index:not(.sub){gap:9px}
 }
 
-/* Money overview and entry */
-.money-page{max-width:920px;margin:auto;font:13px/1.45 var(--sans);font-variant-numeric:tabular-nums;--space:12px;--inset:16px}
-#main .money-page header.page{border:0;padding:10px 0 0;margin:0 0 var(--space)}
-.money-toolbar,.month-switch,.flow-top,.flow-rows>div,.kept,.money-links a,.envelope-panel summary,.txn-entry summary,.spending-item{display:flex;align-items:center;gap:8px}
-.money-toolbar,.flow-top,.money-links a{justify-content:space-between}
-.money-toolbar{margin-bottom:9px}
-.money-page a{text-decoration:none;color:inherit}
-#main .money-page .month-switch{gap:0;margin:0}
-#main .month-switch a{display:grid;place-items:center;height:44px;width:44px;font:24px/1 var(--sans);}
-.money-card{border-top:1px solid var(--line);padding:var(--space) 0 0}
-.money-card.flow{background:var(--faint);border:0;padding:var(--inset)}
-#main .money-card h2{font:500 18px/1.3 var(--serif);letter-spacing:-.02em;margin:0 0 10px}
-.flow-top{padding-bottom:14px;border-bottom:1px solid var(--panel-line);gap:16px}
-.flow-top span{font:10px var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
-.kept,.txn-list .muted{font-size:12px;color:var(--muted)}
-.flow-top strong{display:block;margin-top:4px;font:500 26px/1.2 var(--serif);letter-spacing:-.03em}
-.ledger-trend{width:46%;min-width:24%;height:54px;color:var(--accent)}
-.flow-rows{padding-top:9px}
-.flow-rows>div{min-height:32px}
-.flow-rows i{display:grid;place-items:center;width:20px;height:20px;background:var(--green-soft)}
-.flow-rows i svg,.txn-list .lbl svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
-.flow-rows .expense svg{rotate:180deg}
-.more-transactions summary{display:grid;place-items:center;min-height:44px;color:var(--accent);border-top:1px solid var(--panel-line)}
-.more-transactions[open] summary span:first-child,.more-transactions:not([open]) summary span:last-child{display:none}
-.flow-rows b,.flow-rows i,.txn-value.income b{color:var(--green)}
-.flow-rows .expense :is(i,b),.txn-value.expense b{color:var(--red)}
-.flow-rows .expense i{background:var(--red-soft)}
-.money-page :is(b,summary){font-weight:500}
-.money-page :is(.flow-rows,.kept,.spending-item) b,.envelope-panel summary span{margin-left:auto;text-align:right}
-.kept{margin:6px 0 0;padding:10px 0 0 28px;border-top:1px solid var(--panel-line)}
-.money-page .reset-month{display:block;padding-top:12px;color:var(--accent)}
-.money-grid,.money-grid>div{display:grid;gap:var(--space);align-content:start;grid-template-columns:minmax(0,1fr)}
-.money-page summary{cursor:pointer;list-style:none}
-.money-page summary::-webkit-details-marker{display:none}
-.txn-entry[open]{background:var(--surface);box-shadow:inset 0 0 0 1px var(--panel-line)}
-.txn-entry summary{background:var(--accent);color:var(--bg);min-height:46px;justify-content:center;font:500 13px var(--sans)}
-.txn-entry summary:before{content:"+";font:20px/1 var(--sans)}
-.txn-entry[open] summary{background:var(--accent-soft);color:var(--accent);border-radius:var(--radius-panel) var(--radius-panel) 0 0}
-.txn-entry[open] summary:before{content:"−"}
-#main .money-page #txnForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;padding:14px;background:transparent;margin:0}
-#main .money-page form[data-add] label{font:10px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;min-width:0}
-#main .money-page form[data-add] :is(input:not(.pk-native),select,.pk-btn){font-size:14px;min-height:44px;background-color:var(--bg)}
-#main .money-page #txnForm :is(label:first-child,label:has([name=due]),#cinemaChoice,.btn){grid-column:1/-1}
-#main .money-page #txnForm .btn{min-height:44px;}
-#main .money-page .txn-list{border-top:0;margin:0;padding:6px 0 0}
-#main .money-page .txn-list .muted{margin:0 0 12px}
-#main .money-page .txn-list .row{display:grid;grid-template-columns:minmax(0,1fr) fit-content(38%) auto;gap:6px;padding:8px 0;border:0;border-top:1px solid var(--panel-line)}
-#main .money-page .txn-list .row span{min-width:0;max-width:none}
-#main .money-page .txn-list .row b{font:500 13px/1.45 var(--sans)}
-#main .money-page .txn-list .row small{font:11.5px/1.4 var(--sans);margin:1px 0 0}
-#main .money-page .txn-list .lbl{font:11px var(--sans);letter-spacing:0;text-transform:none;padding:0;display:grid;place-items:center;width:44px;min-height:44px;color:var(--muted)}
-#main .money-page .txn-list .lbl:hover{color:var(--red)}
-.spending-item{font-size:12.5px;min-height:30px}
-.spending-item i{width:9px;height:9px;flex:none;background:var(--category)}
-.spending-bar{display:flex;gap:2px;height:8px;margin:14px 0 10px}
-.spending-bar i{background:var(--category)}
-#main .money-page .envelope-panel,#main .money-page .money-links{padding-block:0}
-#main .money-page .envelope-panel summary,.money-page .money-links a{min-height:52px;padding:0;border:0;margin:0;font:500 17px var(--serif)}
-#main .money-page .envelope-panel summary span,.money-page .money-links span{color:var(--muted);font:12px var(--sans)}
-.envelope-panel summary:after{content:"";flex:none;width:7px;height:7px;margin:0 4px 4px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;rotate:45deg}
-.envelope-panel[open] summary:after{rotate:225deg;margin-block:4px 0}
-#main .money-page .money-links a+a{border-top:1px solid var(--panel-line)}
-.money-page a:hover,.money-page summary:hover{filter:brightness(.93)}
-@media(min-width:740px){
- .money-page{--space:18px;--inset:20px}
- .money-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
- .money-page .flow{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:24px}
- .money-page .flow-top{grid-row:span 2;padding:0 24px 0 0;border:0;border-right:1px solid var(--line)}
- .money-page .flow-rows{padding:0}
- .money-page .reset-month{grid-column:1/-1}
- #main .money-page .envelope-panel form{display:grid;grid-template-columns:minmax(0,1fr)}
-}
-@media(min-width:981px){
- #main .money-page header.page{padding-top:44px}
- .money-toolbar{margin-bottom:20px}
- .flow-top strong{font-size:28px}
- #main .money-page .month-switch b{font-size:18px}
-}
-
 @supports (-webkit-touch-callout:none){
  @media(max-width:980px){
-  #main .daybook .write #quickInput:focus,#main .daybook #taskSearch:focus,#main .money-page form[data-add] input:focus,#main #accForm input:focus{font-size:16px}
+  #main .daybook .write #quickInput:focus,#main .daybook #taskSearch:focus,#main #accForm input:focus{font-size:16px}
  }
 }
 
