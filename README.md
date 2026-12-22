@@ -118,6 +118,8 @@ To roll back a release, revert the affected release commit on a branch based on 
 
 ### Money and savings
 
+The arrows beside **Money** change the month. Ledger balance equals income minus spending. The chart tracks this total by day. Transfers stay in transaction history and do not affect the chart or category totals. Expand the transaction list to see older entries. The category chart groups smaller categories when there are more than five.
+
 **Real savings** records manual deposits and withdrawals. Only record money you have already moved. The tracker does not initiate transfers or add to net worth.
 
 For expenses with a price comparison, Money and category budgets use the usual price. Account balances reflect the amount paid. The ledger is a budgeting view. Use actual payment records for reconciliation.
@@ -131,7 +133,7 @@ The private view uses a local PIN screen lock. Data in browser storage, exported
 1. Open [Gentle Summer](https://gentlesummer.com/) online. If you already have entries, save a backup through **More → Housekeeping → Export JSON** first.
 2. On iPhone, use Safari’s Share menu and choose **Add to Home Screen**. On Android, tap the install icon in the header or use Chrome’s **Install app** or **Add to Home screen**.
 3. Open the new icon online once so the app can cache its files. Check your entries. If the installed app starts empty, use **Import JSON** under Housekeeping to restore your backup. Import replaces the current data.
-4. Open **Money**, enter a name and positive amount, check the date and type, then tap **Add transaction**. Confirm the row appears. If saving fails, keep the form open, free storage and retry. Use the month arrows to see older transactions.
+4. Open **Money** and expand **Add transaction**. Enter a name and positive amount, check the date and type, then tap **Add transaction** to save. Confirm the row appears. If saving fails, keep the form open, free storage and retry. Use the month arrows to see older transactions.
 
 Use the same installed app each day. Public entries stay on that device in its browser storage. Private browsing, clearing site data, storage eviction or uninstalling may lose them. Keep regular JSON backups. There is no account sync. The app shell and ledger work offline after setup. External catalogues, map tiles and remote images still need connectivity.
 

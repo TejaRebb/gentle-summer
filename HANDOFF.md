@@ -12,7 +12,7 @@ Paste this paragraph into the next chat and attach the next screen’s reference
 
 ## Money and private wishlist
 
-- Preserve the ledger heading interaction and local screen lock in savings.js. The private screen is never a hash route. Lock on navigation, page hide and inactivity. Keep private values out of the public ledger, links, and toast messages.
+- The Money overview shows the monthly ledger trend, latest three entries, expense categories and links to Net worth and Real savings. Add transaction expands inline. Preserve the Money heading interaction and local screen lock in savings.js. The private screen is never a hash route. Lock on navigation, page hide and inactivity. Keep private values out of the public ledger, links, and toast messages.
 - Transactions still store the actual paid amount. Money displays deal.usual and budgets against it. Only applyTxn updates the account with actual amounts. Keep previous deal.aside as historical metadata.
 - db.wishes is a priority list with targets in hundredths. Claimed wishes consume their target first. Open wishes share the remaining discounts from the top down. Derive progress again after edits, removals or undo. The unrelated db.realSavings holds signed entries in hundredths for the manual tracker at #/money/reserve.
 - db.bookLock controls screen access. It does not encrypt stored data or exports. Keep the disclosure visible during setup. Run the mobile test in a disposable profile.
@@ -20,7 +20,7 @@ Paste this paragraph into the next chat and attach the next screen’s reference
 ## Mobile and offline release
 
 - At 980px and below, mobile.css and mobile.js provide a dock, a More dialog using the existing navigation and a single-pane note editor. Check touch controls, date entry and safe areas when adding screens.
-- Keep phone headings in the 24–30px range and body text around 14px. The dock indicator follows the active route. Press ripples, page transitions and sheet entrances respect reduced motion. Drag the header down to dismiss More. The task filter row scrolls horizontally to reveal the active filter.
+- Keep phone page headings around 21–24px and body text around 13–14px. Keep the larger wordmark, theme toggle and touch targets. The dock indicator follows the active route. Press ripples, page transitions and sheet entrances respect reduced motion. Drag the header down to dismiss More. The task filter row scrolls horizontally to reveal the active filter.
 - The public build generates sw.js using pwa/worker.js, the versioned list of 36 CSS and JS files, HTML, icons and manifest. Keep new assets in the build list. Close all app windows and reopen after an online update to activate a waiting worker. The local .NET server remains separate.
 - Keep marginalia.v1 compatible. Public saves write synchronously to localStorage and request persistence when supported. Clearing site data can erase entries. See README for backup and installation steps.
 - verify-mobile.mjs runs against dist with an isolated persistent Chromium profile. It tests touch feedback, reduced motion, sheet dismissal, a next-day offline restart, a second offline entry, failed writes, note editing and 21 routes at six widths from 320px to 768px. Set PHONE_PREVIEW to an existing folder to capture screenshots.
