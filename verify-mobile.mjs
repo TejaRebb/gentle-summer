@@ -34,12 +34,25 @@ const snap=async name=>{
   }
 }
 async function checkCorners(route){
-  const rounded=await page.evaluate(()=>Array.from(document.querySelectorAll('body *')).filter(el=>{
-    if(!el.getClientRects().length)return false
-    const style=getComputedStyle(el)
-    return ['TopLeft','TopRight','BottomLeft','BottomRight'].some(c=>parseFloat(style['border'+c+'Radius'])>0)
-  }).map(el=>el.id||el.getAttribute('class')||el.tagName))
-  assert.deepEqual(rounded,[],route+' should use square corners')
+  const issues=await page.evaluate(()=>{
+    const issues=[]
+    for(const [selector,radius] of [
+      ['.phone-top,#mobileDock,.txn-list .row','0px'],
+      ['.flow-rows i,.spending-item i,.task.line .check','3px'],
+      ['.phone-add,.txn-entry:not([open]) summary,#taskSearch,#newNote,#txnForm .btn,#accForm .btn','6px'],
+      ['.daybook .write,.money-card.flow,#todayTasks .blank,#accForm,.txn-entry[open]','10px'],
+      ['.txn-entry[open] summary','10px 10px 0px 0px'],
+      ['#mobileMenu[open]','12px 12px 0px 0px']
+    ]){
+      for(const el of document.querySelectorAll(selector)){
+        if(!el.getClientRects().length)continue
+        const actual=getComputedStyle(el).borderRadius
+        if(actual!==radius)issues.push({element:el.id||el.className||el.tagName,actual,expected:radius})
+      }
+    }
+    return issues
+  })
+  assert.deepEqual(issues,[],route+' corner styles')
 }
 const tap=s=>page.locator(s).first().tap()
 try{
@@ -47,6 +60,7 @@ try{
   await page.waitForFunction(()=>navigator.serviceWorker.controller)
   assert.equal(await page.evaluate(async()=> (await (await fetch('app.webmanifest')).json()).display),'standalone')
   await snap('today')
+  await checkCorners('Today')
   assert.equal(await page.locator('.db-sum').evaluate(el=>getComputedStyle(el).fontStyle),'italic')
   assert.equal(await page.locator('.db-greet').evaluate(el=>getComputedStyle(el).fontFamily),await page.locator('.phone-top a').evaluate(el=>getComputedStyle(el).fontFamily))
   await tap('#phoneTheme')
@@ -84,6 +98,7 @@ try{
   await page.waitForSelector('.txn-entry summary')
   const enter=async(name,amount)=>{
     await tap('.txn-entry summary')
+    await checkCorners('Transaction entry')
     await page.fill('#txnForm [name=name]',name)
     await page.fill('#txnForm [name=amount]',amount)
     await page.fill('#txnForm [name=category]','Travel')

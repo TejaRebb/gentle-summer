@@ -10,7 +10,7 @@ The application is called **gentle summer**. The solution, .NET namespace and lo
 
 | If you want to… | Start here |
 | --- | --- |
-| Continue development | For the flat UI, branch from `preview/mobile-refinement` and run the .NET project below. Commit source files only. |
+| Continue development | For the mobile UI, branch from `preview/mobile-refinement` and run the .NET project below. Commit source files only. |
 | Try the public client | [Open gentle summer](https://gentlesummer.com/). Its data stays in the current browser profile on that origin. |
 | Record money actually set aside | [Money → Real savings](https://gentlesummer.com/#/money/reserve) |
 | Track app benefits | Open Finance → App savings. The original `#/referrals` URL remains valid. |
@@ -197,7 +197,7 @@ The custom App savings module is at the end of apps.js and apps.css. Preserve it
 
 ## Current checkpoint
 
-The mobile refinement updates the existing six reconstructed screens and the Money preview. The header includes a theme toggle. Square controls, thin dividers and a three-colour rule carry through the phone and desktop layouts. The original serif headings, italic Daybook summaries and monospaced labels use compact sizes on phones. Shared styles and dock behaviour live in `Marginalia/wwwroot/mobile.css` and `mobile.js`.
+The mobile refinement updates the existing six reconstructed screens and the Money preview. The header includes a theme toggle. Buttons and fields use 6px corners and larger panels use 10px corners. Straight ledger rows, thin dividers and a three-colour rule carry through the phone and desktop layouts. The original serif headings, italic Daybook summaries and monospaced labels use compact sizes on phones. Shared styles and dock behaviour live in `Marginalia/wwwroot/mobile.css` and `mobile.js`.
 
 The update retains the existing storage keys and data format. After a release, open the app online, close all tabs and installed windows for the site, then reopen it to activate the new offline shell. Avoid clearing site data. Entries made on a separate preview domain remain there.
 

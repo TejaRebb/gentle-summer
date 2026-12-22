@@ -390,19 +390,40 @@
 
 /* Shared reading scale and app bar */
 :root{
- --radius:0;
+ --radius-small:3px;
+ --radius:6px;
+ --radius-panel:10px;
  --panel-line:color-mix(in srgb,var(--line) 72%,transparent);
 }
-/* A single geometry rule covers the older screen styles, inline chips and popovers. */
-*,*::before,*::after{border-radius:0!important}
-svg rect[rx]{rx:0;ry:0}
+/* Round the surfaces that hold content. Keep navigation rails and list rules straight. */
+body :is(.btn,.toggle,.tabs a,.mode,.cur-seg,.td-seg,.wv-tog,.cal-nav,.toast button),
+#main :is(.pk-btn,.w-f,.phone-add,.wc-go,.wc-x,.wc-cover,.w-aud-b,.rf-choices label,.cal-days b),
+#main form[data-add] :is(input:not(.pk-native),select,.pk-btn),
+#main #accForm :is(.pk-btn,input:not([type=checkbox])),
+#main .daybook #taskSearch,.book-modal :is(input,select),.txn-entry summary,.dp-d,.dp-nav{
+ border-radius:var(--radius)
+}
+body :is(.mode-pill,.cur-seg button,.td-seg button,.wv-tog button,.cal-nav button,.pill,.hk-state,.sub-chip),
+#main :is(.task.line .check,.mg-meet,.n-stamp,.cal-live,.cal-next li:first-child i,.wbk-h i,.chap .lbl),
+.flow-rows i,.spending-item i{border-radius:var(--radius-small)}
+body :is(dialog,.toast,.hk-panel,.pk-pop,.wfind),
+#main :is(.card,.blank,.daybook .write,.nw,.acc,.sheet,.meter,.ticket,.bk article,.bk-hero,
+ .dawn,.lane,.who-card,.tf-card,.cal-grid,.cal-next li,.wm-frame,.wbk-c,.notes-v2 .editor,.note-list .empty),
+#main #todayTasks .blank,#main #rsMap,.money-card.flow,.txn-entry[open]{
+ border-radius:var(--radius-panel)
+}
+#main .notes-v2 .note-item{border-radius:var(--radius)}
+#main .daybook .write .w-f .pk-btn{border-radius:0}
+#mobileMenu{border-radius:12px 12px 0 0}
+#mobileMenu .menu-head{border-radius:inherit}
+.touch-wave i{border-radius:50%}
 #main :is(.ticket,.wcard,.task.open,.editor.writing,.note-item.on,.cover:hover,.wf-poster),
 body :is(.pk-pop,.hk-panel,.wfind,.toast){box-shadow:none}
 #main .notes-v2 .note-item.on{border-inline-start:3px solid var(--accent)}
 body :is(.pk-pop,.hk-panel,.wfind){border-color:var(--muted)}
 body .toast{border:1px solid var(--line)}
 :is(.section-icon,.day-icon,#mobileDock svg,.phone-top svg,.txn-list svg,.flow-rows svg){
- stroke-linejoin:miter;stroke-linecap:butt
+ stroke-linejoin:round;stroke-linecap:round
 }
 :where(a,button,summary,input,select,textarea):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .day-in-month{display:none}
@@ -410,8 +431,8 @@ body .toast{border:1px solid var(--line)}
 [data-theme=dark] #phoneTheme g{display:inline}
 #main #taskList .blank{padding:30px 14px;text-align:center;border:0;font:italic 14px/1.5 var(--serif)}
 #taskList .blank svg{display:block;margin:0 auto 12px;width:42px;stroke:var(--muted);stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
-#main .daybook .write{background:var(--surface);border:0;border-left:3px solid var(--accent);padding:8px 12px}
-#main .daybook .write:focus-within{outline:1px solid var(--accent);outline-offset:-1px}
+#main .daybook .write{background:var(--surface);border:1px solid var(--panel-line);padding:8px 12px}
+#main .daybook .write:focus-within{border-color:var(--accent)}
 #main .daybook .write label[for]{cursor:text}
 #main .daybook .write .w-f{border:0;background:var(--faint)}
 #main .daybook .write .w-f:focus-within{outline:1px solid var(--accent)}
@@ -481,7 +502,7 @@ body .toast{border:1px solid var(--line)}
  #main .fin header.page h1{font-size:clamp(21px,5.55vw,24px)}
  #main .fin header.page .lede{font-size:12.5px}
  #main .fin h3{font-size:18px;margin:18px 0 10px}
- #main .fin :is(.card,#accForm,.acc),#main .notes-v2 .note-list .empty{border:0;border-top:2px solid var(--ink);background:var(--surface)}
+ #main .fin :is(.card,#accForm,.acc),#main .notes-v2 .note-list .empty{border:1px solid var(--panel-line);background:var(--surface)}
  #main .notes-v2 .note-list .empty{margin-top:12px}
  #main .notes-v2 #newNote,#main #accForm .btn{background:var(--accent);color:var(--bg);border:0;}
  #main #accForm label:not(.f-check),#main .fin .odo-l{font-size:10px}
@@ -519,7 +540,7 @@ body .toast{border:1px solid var(--line)}
 #main .money-page .month-switch{gap:0;margin:0}
 #main .month-switch a{display:grid;place-items:center;height:44px;width:44px;font:24px/1 var(--sans);}
 .money-card{border-top:1px solid var(--line);padding:var(--space) 0 0}
-.money-card.flow{background:var(--faint);border-top:2px solid var(--accent);padding:var(--inset)}
+.money-card.flow{background:var(--faint);border:0;padding:var(--inset)}
 #main .money-card h2{font:500 18px/1.3 var(--serif);letter-spacing:-.02em;margin:0 0 10px}
 .flow-top{padding-bottom:14px;border-bottom:1px solid var(--panel-line);gap:16px}
 .flow-top span{font:10px var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
@@ -543,10 +564,10 @@ body .toast{border:1px solid var(--line)}
 .money-grid,.money-grid>div{display:grid;gap:var(--space);align-content:start;grid-template-columns:minmax(0,1fr)}
 .money-page summary{cursor:pointer;list-style:none}
 .money-page summary::-webkit-details-marker{display:none}
-.txn-entry{background:var(--surface)}
+.txn-entry[open]{background:var(--surface);box-shadow:inset 0 0 0 1px var(--panel-line)}
 .txn-entry summary{background:var(--accent);color:var(--bg);min-height:46px;justify-content:center;font:500 13px var(--sans)}
 .txn-entry summary:before{content:"+";font:20px/1 var(--sans)}
-.txn-entry[open] summary{background:var(--accent-soft);color:var(--accent)}
+.txn-entry[open] summary{background:var(--accent-soft);color:var(--accent);border-radius:var(--radius-panel) var(--radius-panel) 0 0}
 .txn-entry[open] summary:before{content:"−"}
 #main .money-page #txnForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;padding:14px;background:transparent;margin:0}
 #main .money-page form[data-add] label{font:10px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;min-width:0}
@@ -602,7 +623,7 @@ body .toast{border:1px solid var(--line)}
 }
 @media(min-width:981px){
  .shell>nav.toc .brand{padding-bottom:10px;margin-bottom:8px}
- .shell>nav.toc ol a.active{background:var(--faint);box-shadow:inset 3px 0 var(--accent)}
+ .shell>nav.toc ol a.active{background:var(--accent-soft)}
 }
 @media(max-width:980px){
  .phone-top{background-position:max(var(--edge),env(safe-area-inset-left)) bottom;background-size:calc(100% - var(--edge) * 2) 2px}
@@ -610,14 +631,13 @@ body .toast{border:1px solid var(--line)}
  #main .daybook .db-meta .eyebrow{color:var(--accent)}
  #main .daybook .write .w-f{background:transparent;padding:0 6px}
  #main .daybook .write .w-when{gap:10px}
- #main .daybook .write .w-f+.w-f{border-left:1px solid var(--line);padding-left:14px}
+ #main .daybook .write .w-f+.w-f{padding-left:14px;position:relative}
+ #main .daybook .write .w-f+.w-f::before{content:"";position:absolute;left:0;height:18px;width:1px;background:var(--line)}
  #main .daybook .write .w-f :is(.dp-i,.tp-i){color:var(--accent);width:13px;height:13px}
- #main .daybook .write .w-f .tp-i::after{left:5px;top:2px}
+ #main .daybook .write .w-f .tp-i::after{left:5px;top:2px;height:3px}
  #main .daybook .write .w-f .dp-i{border-top-width:3px}
  #main .daybook .write .w-f .dp-i::before{content:"";display:block;width:3px;height:3px;margin:2px;background:currentColor}
  #main .daybook .index a sup{font-size:10px}
- #main .daybook #taskSearch{border:0;border-bottom:1px solid var(--line)}
- #main .daybook #taskSearch:focus{border-color:var(--accent)}
 }
 @media(max-width:360px){
  #main .daybook .write .w-when{gap:5px}
