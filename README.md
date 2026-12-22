@@ -6,6 +6,8 @@ A personal notebook for tasks, notes, travel, watchlists and finances. The brows
 
 **[Continue in a new chat](HANDOFF.md)** for the latest checkpoint, a ready-to-paste prompt, screen dependencies, open decisions and verification steps.
 
+**v1.0.1** ships the [illustrated Money dashboard](https://gentlesummer.com/#/money), compact transaction editor, monthly budgets and discount tracking. See [Money and savings](#money-and-savings) for usage and the [release checkpoint](HANDOFF.md#money-release-v101) for the source and Pages commits. Continue development on `preview/mobile-refinement`.
+
 The application is called **gentle summer**. The solution, .NET namespace and local storage keys still use Marginalia. Keep those names stable so existing installations find their data.
 
 | If you want to… | Start here |
@@ -36,7 +38,7 @@ The first six screens in the planned 25-screen reconstruction are Today, Tasks, 
 | Watched and travel | Partial catalogue and map experiences | `app.js` and related styles |
 | Cinemas, restaurants, grocery and vouchers | Partial entry and integration flows | Corresponding JS and CSS in the web root |
 | [Net worth](https://gentlesummer.com/#/accounts) | Seven account types, net balances, scheduled interest and EMI entries, repayments, due tickets and Payback fund. See the [screen guide](03-finance-net-worth-status.md). | `app.js` → `viewAccounts`, `processDues` and `finance.css` |
-| `#/money`, `#/money/YYYY-MM` | Daily trend, expenses, income, transfers, discounts, filters and monthly budgets | `money.js`, `money.css` and the account helpers in `app.js` |
+| [Money](https://gentlesummer.com/#/money), `#/money/YYYY-MM` | Illustrated daily balance, expenses, income, transfers, discounts, filters and monthly budgets | `money.js`, `money.css` and the account helpers in `app.js` |
 | `#/money/reserve` | Real savings, recorded manually | `savings.js`, `finance.css` |
 | Subscriptions, assets, coupons and Plate | Finance previews. Full subscription rules remain incomplete. | `app.js` → `financeView`, `finance.css` and screen styles |
 | `#/vault` | Locked placeholder. Never store credentials or card data here. | `vault.js` |
@@ -128,7 +130,7 @@ To roll back a release, restore the previous app changes on the source branch wh
 
 ### Money and savings
 
-Use **Expense** or **Income** beside the balance. Enter the amount and a name or category, check the date and account, then save. Category suggestions are editable. Choose **Paid less?** on an expense to add the usual price and an optional note. For a ₹100 item bought for ₹80, enter ₹80 under Paid and ₹100 under Usual price. Spending and the account change by ₹80. Discounts shows ₹20. These comparisons are visible in Money and count once toward virtual wishlist progress.
+Use **Expense** or **Income** below the balance. Enter the amount and a name or category, check the date and account, then save. Category suggestions are editable. Choose **Paid less?** on an expense to add the usual price and an optional note. For a ₹100 item bought for ₹80, enter ₹80 under Paid and ₹100 under Usual price. Spending and the account change by ₹80. Discounts shows ₹20. These comparisons are visible in Money and count once toward virtual wishlist progress.
 
 Tap a transaction to edit or delete it. Undo is available immediately after deletion. Changing the account, amount or direction reverses the original posting first. The two-arrow button records a transfer between accounts, or to or from Outside. Transfers change balances and appear in history but stay out of income, spending and budgets. The app records movements and never initiates payments.
 

@@ -2,16 +2,24 @@
 
 ## Start a new chat
 
-Paste this paragraph into the next chat and attach the next screen’s reference photos.
+Use this prompt to resume work.
 
-> Continue [Gentle Summer](https://github.com/mattaparthikp/gentle-summer) from `preview/mobile-refinement` for the mobile design. Read HANDOFF.md, README.md and the relevant screen reports, then check the current code and Git status. We finished Finance → Net worth, screen 6 of 25. Implement the screen I name from the attached reference photos. Check line coverage and ask for missing ranges while continuing any independent work. Preserve the current design, existing data, Today customizations and App savings. Use isolated browser tests, check mobile and desktop layouts, and document gaps. Follow my instructions for committing or publishing. Tell me which version you actually verified.
+> Continue [Gentle Summer](https://github.com/mattaparthikp/gentle-summer/tree/preview/mobile-refinement) from the latest `preview/mobile-refinement`. Read HANDOFF.md and README.md on that branch, then check Git status and the remote refs. The last approved design is the illustrated Money dashboard in v1.0.1. Keep the original typography, compact phone layout, offline support and existing data. Work on the next change I request. Use isolated browser profiles to test mobile and desktop. Keep `main` unchanged. Publish only when requested and increment the production version on every release.
+
+## Money release v1.0.1
+
+- [Live Money](https://gentlesummer.com/#/money) · [approved source ca28b01](https://github.com/mattaparthikp/gentle-summer/commit/ca28b0171d45a2c7475d032f1cd5367bb2e5d40e) · [Pages build 0672f91](https://github.com/mattaparthikp/gentle-summer/commit/0672f9101f65684f1883c9f431f31096e6d2876f). The user approved preview `0112cb8`. The source branch includes a documentation update after that build. `main` stayed at `f8f5010`.
+- This release includes the new ledger and transaction editor (`9d8fc31`), flat actions and full-tile navigation (`9b13c03`), and the illustrated coast (`ca28b01`). Start in `Marginalia/wwwroot/money.js` and `money.css`. The shared account posting code is in `app.js`. Manual savings and private comparisons are in `savings.js`.
+- All four browser suites passed against the numbered release. Money covered 12 widths in both themes, including large INR amounts, offline reloads, failed saves, budget limits, pointer and keyboard input and navigation near tile edges.
+- Live verification passed over HTTPS. The root, service worker and all 43 precached URLs matched the release bytes. A fresh Chromium profile loaded the Money dashboard, opened the expense sheet, displayed v1.0.1 in More and the sidebar, then reloaded Money offline using cache `gentle-summer-shell-5863c7d4abc95b51`.
+- Physical iOS and Android checks remain open. In an installed PWA, verify the version in More, drag across the daily chart, open the expense sheet with the keyboard up and check offline relaunch. Use a disposable profile for test entries. No further redesign or numbered screen has been selected.
 
 ## Mobile refinement checkpoint
 
 The first mobile release used source `d6bf77e` and Pages commit `f7548f4`. The v1.0.0 follow-up softens controls and panels and introduces automatic release numbering. Continue from the tip of `preview/mobile-refinement`. The release uses a separate commit on `gh-pages`. Check the remote refs and deployed assets before reporting what is live. Keep `main` unchanged for this release.
 
 - Today and Tasks share the compact entry row. Keep Today’s field free of placeholder text, the accessible New task label and the date and time controls. The phone header and the desktop sidebar share the sun mark and three-colour rule.
-- The Money redesign is a preview after v1.0.0. It keeps the Expeckly-inspired layout with an illustrated coast above the daily chart, paired minus and plus actions and aligned Spending and Budget bars. The inline SVG in money.js uses the chart date for the sun, reflection and boat. Keep the artwork separate from the data plot. Use the same category colours in the overview and transaction list. The Net worth and Real savings links fill their entire halves of the navigation card. Keep padding on the links so edge taps, hover and keyboard focus cover the whole tile. Keep the heading gesture and the slash shortcut for entry.
+- Money keeps the compact layout with an illustrated coast above the daily chart, paired minus and plus actions and aligned Spending and Budget bars. The inline SVG in money.js uses the chart date for the sun, reflection and boat. Keep the artwork separate from the data plot. Use the same category colours in the overview and transaction list. The Net worth and Real savings links fill their entire halves of the navigation card. Keep padding on the links so edge taps, hover and keyboard focus cover the whole tile. Keep the heading gesture and the slash shortcut for entry.
 - No schema or storage-key changes are needed. A preview domain and the live domain have separate browser data.
 - Check `verify-public.mjs`, `verify-mobile.mjs`, `verify-money.mjs` and `verify-net-worth.mjs` against a fresh build. The mobile suite checks 21 routes at six widths, control and panel radii and straight ledger rows at 390px, theme switching, offline restart, transaction undo, category display and private savings. Net worth covers both themes at 14 widths. Physical Android and iOS checks remain open.
 
@@ -39,7 +47,7 @@ Every production push must get a new version. Fetch `origin/gh-pages` and use `n
 
 ## Previous Watchlist checkpoint
 
-- [Live Watchlist](https://gentlesummer.com/#/watch/movie) · [source at this checkpoint](https://github.com/mattaparthikp/gentle-summer/commit/e2c7117) · [published build](https://github.com/mattaparthikp/gentle-summer/commit/08a74eb). The handoff itself follows those commits. Start from current main and check for collaborator changes. These links are historical reference points.
+- [Live Watchlist](https://gentlesummer.com/#/watch/movie) · [source at this checkpoint](https://github.com/mattaparthikp/gentle-summer/commit/e2c7117) · [published build](https://github.com/mattaparthikp/gentle-summer/commit/08a74eb). These links describe an earlier milestone. Continue from the source branch named above.
 - The release was rebuilt and compared with the live HTML and all 33 referenced CSS and JS files. The Watchlist checks passed at eight widths from 320 to 1400 px. Catalogue and guide tests used simulated responses. Availability of individual external services can vary.
 - **5 of 25 planned screens implemented.** The next screen has not been chosen. A natural continuation is `03-screens/watched-shelf.md`, the separate Watched log. Wait for the user's choice and photos. There is no pending Today redesign.
 - The numbered reference documents were supplied as photographs in stages. The public repo contains implementation reports and code. It does not contain the complete photographed specifications. A new chat may need the user to attach the next set. Folder suffixes have been reused, so identify the active document by its editor tab and line numbers.
@@ -53,6 +61,8 @@ Every production push must get a new version. Fetch `origin/gh-pages` and use `n
 | 3 · [Notes and notebooks](03-notes-status.md) | `#/notes` and `#/notebooks` share the notebook shelf, editor, tags and task backlinks. Keep edits and promoted tasks through reload. |
 | 4 · [Calendar](03-calendar-status.md) | `#/calendar` derives meetings and timed pins from tasks. Preserve the shared responsive rules at the end of calendar.css. |
 | 5 · [Watchlist](03-watch-status.md) | `#/watch/movie`, `tv`, `anime`, `animovie` and `rewatch` share search, cover upload, Hype and Compact views, bookings, priority, episode progress, ratings and Undo. |
+| 6 · [Net worth](03-finance-net-worth-status.md) | See the account rules above and run `verify-net-worth.mjs` after shared ledger changes. |
+| Extra · [Money](README.md#money-and-savings) | `#/money` and `#/money/YYYY-MM` share the monthly ledger. `#/money/reserve` holds manual deposits and withdrawals. |
 | Extra · [App savings](README.md) | `#/referrals` remains the route under Finance. Preserve the custom code at the end of apps.js and apps.css when rebuilding Apps. Coupons and expiry belong to the app. Accounts, passes, credit balances and purchases belong to each account. Unspent credit is excluded from savings. See README for the calculation and examples. |
 
 Other routes include working previews and integrations. Check the README route table and search for `STUB` before assuming a feature is finished. Older rebuild notes capture earlier milestones. Prefer the latest user direction and current tested behavior for intentional changes.
