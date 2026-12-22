@@ -446,7 +446,7 @@ function viewTasks(filter='all',arg=''){
     blocked:['Blocked.','Stuck behind other lines. Clear those first.']
   };
   const [title,lede]=Object.hasOwn(titles,filter)?titles[filter]:titles.all;
-  const idx=(k,label)=>`<a href="#/tasks/${k}" class="${filter===k?'on':''}">${label}<sup>${lists[k].length}</sup></a>`;
+  const idx=(k,label)=>`<a href="#/tasks/${k}" class="${filter===k?'on':''}">${label}<sup class="${lists[k].length?'':'zero'}">${lists[k].length}</sup></a>`;
   main.innerHTML=`<div class="fade daybook">
     <header class="db-head ledger-head">
       <div class="db-meta">
@@ -454,7 +454,7 @@ function viewTasks(filter='all',arg=''){
         <h1 class="db-greet">${esc(title)}</h1>
         <p class="db-sum">${esc(lede)}${filter==='who'&&list.length?` <button class="lbl" id="nudgeWho">nudge ${esc(arg)}</button>`:''}</p>
       </div>
-      <input type="search" id="taskSearch" class="db-search" placeholder="search" value="${esc(search)}">
+      <input type="search" id="taskSearch" class="db-search" aria-label="Search tasks" placeholder="Search tasks" value="${esc(search)}">
     </header>
     <nav class="index">
       ${idx('all','All')}${idx('today','Today')}${idx('upcoming','Upcoming')}${idx('someday','Someday')}${idx('reminders','Reminders')}${lists.blocked.length?idx('blocked','Blocked'):''}${idx('done','Done')}
@@ -464,7 +464,7 @@ function viewTasks(filter='all',arg=''){
       ${tags.map(g=>`<a href="#/tasks/tag/${encodeURIComponent(g)}" class="${filter==='tag'&&arg===g?'on':''}">#${esc(g)}</a>`).join('')}
     </nav>`:''}
     <div id="taskList" class="page-lines">
-      ${filter!=='done'?writeLine('Write a line… e.g. “Review PR fri 2pm !! @Justas ~30m #work”')+syntaxHint:''}
+      ${filter!=='done'?writeLine(matchMedia('(max-width:980px)').matches?'Add a task…':'Write a line… e.g. “Review PR fri 2pm !! @Justas ~30m #work”')+syntaxHint:''}
       ${list.length?groups.map(([name,rows])=>(name?chap('\u00a7',name,plural(rows.length,'line'),name==='Carried over'?'late':''):'')+rows.map(taskRow).join('')).join('')
         : `<p class="blank">${filter==='done'?'Nothing struck through yet. The first tick is the hardest.':'All clear. Enjoy it; it won’t last.'}</p>`}
     </div>
@@ -529,7 +529,7 @@ function bindQuickAdd(){
     if(!p.text)return toast('Hmm','A task needs words, not just vibes.');
     db.tasks.push(makeTask(p));
     save();render();if(!matchMedia('(pointer:coarse)').matches)$('#quickInput')?.focus();
-    toast('Added',p.due?`${p.text} · ${fmtWhen(p.due)}`:p.text);
+    toast('Added',p.due?`${p.text} · ${fmtWhen(p.due)}`:p.text).classList.add('task-added');
   };
 }
 
@@ -976,7 +976,7 @@ function viewNotes(id,nbId) {
       ${book.id===INBOX?'':'<button class="lbl danger" id="delNb">Delete notebook</button>'}</div>` :
       `<div class="eyebrow">Notes</div><h1>All notes.</h1><p class="lede">Every page from every notebook, spread out on one desk.</p>`}</header>
     <div class="notes-layout"><div><div style="display:flex;gap:8px;margin-bottom:12px">
-    <input type="search" id="noteSearch" placeholder="Search ${book?'this notebook':'notes'}  ( / )" value="${esc(raw)}">
+    <input type="search" id="noteSearch" aria-label="Search notes" placeholder="Search ${book?'this notebook':'notes'}${matchMedia('(max-width:980px)').matches?'':'  ( / )'}" value="${esc(raw)}">
     <button class="btn" id="newNote" title="New note (N)">New</button></div>
     <div class="note-list">${notes.map((n,i)=>noteItem(n,i,base,n===note,book)).join('') ||
       `<div class="empty"><div class="big">${q?'No matches.':book?'Blank pages.':'No notes.'}</div>${q?'Try fewer, braver words.':'Choose New to write the first one.'}</div>`}</div></div>

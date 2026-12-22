@@ -41,6 +41,29 @@ try{
   await snap('today')
   await tap('#homeInstall')
   await tap('#installHelp button')
+  assert.ok(await page.locator('.db-greet').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)<=28))
+  const tasks=await page.locator('#mobileDock a[href="#/tasks/all"]').boundingBox()
+  await page.mouse.move(tasks.x+tasks.width/2,tasks.y+tasks.height/2)
+  await page.mouse.down()
+  assert.ok(await page.evaluate(()=>!!document.querySelector('body > .touch-wave i')?.getAnimations().length))
+  await page.mouse.up()
+  await page.waitForSelector('#taskSearch')
+  assert.equal(await page.locator('#mobileDock [aria-current]').innerText(),'Tasks')
+  assert.equal(await page.locator('.daybook .index a').evaluateAll(links=>new Set(links.map(a=>a.offsetTop)).size),1)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.waitForSelector('.touch-wave',{state:'detached'})
+  await tap('#mobileDock a[href="#/today"]')
+  assert.equal(await page.locator('.touch-wave').count(),0)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await tap('#mobileDock button')
+  await page.waitForTimeout(300)
+  const grip=await page.locator('.menu-head').boundingBox()
+  await page.mouse.move(155,grip.y+16)
+  await page.mouse.down()
+  await page.mouse.move(155,grip.y+115,{steps:5})
+  await page.mouse.up()
+  await page.waitForSelector('#mobileMenu',{state:'hidden'})
+  console.log('Compact header, press feedback, active tab, task filter row, reduced motion and sheet dismissal passed.')
   await tap('#mobileDock button')
   await snap('menu')
   await tap('#mobileMenu a[data-view=money]')
@@ -77,11 +100,17 @@ try{
   await page.fill('#noteTitle','Offline idea')
   await page.fill('#noteBody','Check the train times')
   await snap('editing')
+  for(const width of [320,390]){
+    await page.setViewportSize({width,height:844})
+    assert.equal(await page.locator('.editor .bar-actions .lbl').evaluateAll(buttons=>new Set(buttons.map(b=>b.offsetTop)).size),1)
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width)
+  }
   await tap('.notes-back')
   await page.getByText('Offline idea',{exact:true}).first().waitFor()
   const routes=await page.locator('.toc ol a').evaluateAll(links=>links.map(a=>a.hash))
   const wide=[]
-  for(const width of [390,320,768]){
+  const widths=[390,320,360,412,761,768]
+  for(const width of widths){
     await page.setViewportSize({width,height:844})
     for(const hash of routes){
       await page.evaluate(hash=>location.hash=hash,hash)
@@ -93,7 +122,7 @@ try{
       assert.equal(await page.locator('main > pre').count(),0,hash)
     }
   }
-  console.log('Checked',routes.length,'routes at three widths',wide,errors)
+  console.log('Checked',routes.length,'routes at widths',widths,wide,errors)
   assert.deepEqual(wide,[])
   await page.setViewportSize({width:390,height:844})
   await page.goto(base+'#/money/savings')
@@ -225,6 +254,24 @@ try{
   await page.getByText('₹500.25',{exact:true}).waitFor()
   console.log('Private wishlist, ledger, PIN, real deposits, withdrawals, overflow, claims, edits and offline reload passed.')
 
+  await page.setViewportSize({width:360,height:800})
+  await tap('#mobileDock a[href="#/tasks/all"]')
+  for(const line of ['Pack bags today 4pm','Confirm the ticket today 5pm #travel']){
+    await page.fill('#quickInput',line)
+    await tap('.phone-add')
+  }
+  assert.equal(await page.locator('.task-added:visible').count(),1)
+  await tap('#mobileDock a[href="#/today"]')
+  await page.waitForTimeout(300)
+  const box=await page.locator('#todayTasks .task .check').first().boundingBox()
+  await page.touchscreen.tap(box.x-4,box.y+box.height/2)
+  await page.waitForSelector('#todayTasks .task.done')
+  await tap('#todayTasks .task:not(.done) [data-act=open]')
+  for(const [width,height] of [[320,730],[844,390],[390,420]]){
+    await page.setViewportSize({width,height})
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width)
+  }
+  console.log('Rapid entry, expanded checkbox tap area and open task details in narrow, landscape and short views passed.')
   assert.deepEqual(errors,[])
 }finally{
   await context?.close()
