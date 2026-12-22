@@ -116,7 +116,8 @@ git -C ../gentle-summer-release diff --cached --stat
 Review the staged files, keep any configured `CNAME`, and check that no API, database or local state is included. Confirm the new version in dist/index.html. If Pages advanced, fetch again and rebuild from the new Pages parent before publishing.
 
 ```sh
-git -C ../gentle-summer-release commit -m "Publish tested browser client"
+version=$(node -p 'require("fs").readFileSync("dist/index.html","utf8").match(/<meta name="app-version" content="(v[0-9.]+)">/)[1]') || exit 1
+git -C ../gentle-summer-release commit -m "Publish gentle summer $version from $(git rev-parse --short HEAD)"
 git -C ../gentle-summer-release push origin HEAD:gh-pages
 git worktree remove ../gentle-summer-release
 ```

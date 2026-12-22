@@ -98,7 +98,8 @@ node ../verify-watch.mjs
 node ../verify04.mjs
 node ../verify04-extra.mjs
 cd ..
-node build-public.mjs
+git fetch origin gh-pages
+node build-public.mjs --release
 node verify-public.mjs
 node verify-mobile.mjs
 node verify-net-worth.mjs
