@@ -1,0 +1,4 @@
+/* STUB pending 03-screens/plate.md */
+.gs-place {display:flex;width:130px;align-items:center;gap:6px}
+.gs-place .dish {width:88px}
+.gs-place .cutl {width:15px;stroke:currentColor;stroke-width:3;fill:none;stroke-linecap:round}

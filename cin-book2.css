@@ -1,0 +1,41 @@
+/* STUB pending 03-screens/cinema-booking.md */
+.wc-hype {--laurel:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 48'><path d='M18 46Q-5 28 16 2' stroke='%23877853' fill='none'/><path fill='%23877853' d='M9 16Q9 6 19 2Q18 11 9 16M6 24Q10 15 18 15Q16 22 6 24M7 32Q11 23 18 24Q16 31 7 32M6 25Q0 22 1 13Q7 16 6 25M9 36Q1 35 0 26Q8 30 9 36'/></svg>")}
+/* Cinema bookings and Watchlist priority */
+.wbk{margin:4px 0 32px}
+.wbk-h,.wbk-h span,.wcr-row,.wcr-hall{display:flex;align-items:center}
+.wbk-h{gap:12px;margin-bottom:14px;font:600 10.5px var(--mono);text-transform:uppercase;letter-spacing:.14em}
+.wbk-h span{gap:8px}
+.wbk-h span:before{content:"";width:7px;height:7px;border-radius:50%;background:#d9480f;animation:wbk-live 2s ease-in-out infinite}
+@keyframes wbk-live{50%{box-shadow:0 0 0 7px transparent}0%,100%{box-shadow:0 0 0 0 #d9480f55}}
+.wbk-h:after{content:"";flex:1;height:1px;background:var(--line)}
+.wbk-h i{order:2;white-space:nowrap;font:10.5px var(--mono);letter-spacing:.08em;border:1px solid var(--line);border-radius:999px;padding:3px 9px}
+.wbk-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
+.wbk-c{display:grid;grid-template-columns:64px minmax(0,1fr) 92px;gap:16px;padding:12px 0 12px 12px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:inherit;transition:.2s;mask:radial-gradient(circle 9px at calc(100% - 92px) 0,transparent 98%,black) top/100% 51% no-repeat,radial-gradient(circle 9px at calc(100% - 92px) 100%,transparent 98%,black) bottom/100% 51% no-repeat}
+.wbk-c:hover{border-color:var(--ink);transform:translateY(-2px);box-shadow:0 14px 26px -18px #0007}
+.wbk-b,.wbk-s{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0}
+.wbk-d{color:#d9480f;font:600 10px var(--mono);text-transform:uppercase;letter-spacing:.14em}
+.wbk-b h3{margin:2px 0;font:18px/1.2 var(--serif)}
+.wbk-m{font:italic 13.5px var(--serif);color:var(--muted)}
+.wbk-t{font:10.5px var(--mono);color:var(--muted)}
+.wbk-s{align-items:center;border-left:1.5px dashed var(--line);background:color-mix(in srgb,var(--ink) 3%,transparent);overflow-wrap:anywhere}
+.wbk-s span{font:9px var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.wbk-s b{font:500 19px var(--mono)}
+.wc-hype{container-type:inline-size;align-items:center;gap:clamp(6px,1.55vw,22px);padding:0 4px 0 18px;border-left:1px solid var(--line);align-self:stretch;justify-content:center}
+.wh-stamp{display:flex;flex-direction:column;position:relative;gap:2px;padding:9px 16px 8px 14px;border:1px solid var(--ink);border-radius:3px;background:var(--surface);font:600 9.5px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;transform:rotate(-2deg);transition:.3s;mask:radial-gradient(circle 5px at 0 50%,transparent 95%,black) left/51% 100% no-repeat,radial-gradient(circle 5px at 100% 50%,transparent 95%,black) right/51% 100% no-repeat}
+.wh-stamp:before{content:"Admit one";opacity:.45;font:7px var(--mono);letter-spacing:.3em}
+.wh-stamp:after{content:"";position:absolute;top:4px;bottom:4px;right:5px;border-right:1px dashed;opacity:.3}
+.wcard:hover .wh-stamp{transform:translateY(-1px)}
+.meh .wh-stamp{border-style:dashed;color:var(--muted);border-color:currentColor}
+.cold .wh-stamp{color:var(--muted);border-color:var(--line);text-decoration:line-through}
+.wcr-hall{cursor:help;flex-direction:column;gap:8px;padding:8px 6px}
+.wcr-screen{width:70px;height:1.5px;border-radius:2px;background:var(--ink);opacity:.5}
+.wcr-row{gap:5px}
+.wcr-row i{width:6px;height:6px;border-radius:50%;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 25%,transparent)}
+.wcr-row i.on{background:var(--ink);box-shadow:none}
+.meh .wcr-row i.on,.cold .wcr-row i.on{opacity:.45}
+.wcr-l,.wcr-q small{font:8.5px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.wcr-q{display:grid;justify-items:center;min-width:40px;padding:7px 2px 4px;border:1px solid var(--line);border-radius:5px;background:var(--surface);position:relative;box-shadow:0 2px 0 -1px var(--surface),0 2px var(--line),0 4px 0 -1px var(--surface),0 4px var(--line)}
+.wcr-q:before{content:"";position:absolute;inset:-1px -1px auto;height:4px;border-radius:5px 5px 0 0;background:var(--ink);opacity:.8}
+.wcr-q b{font:500 17px/1 var(--mono)}
+@container(max-width:260px){.wh-stamp{padding:7px 9px;font-size:9px;letter-spacing:.06em}.wcr-hall{padding:0}.wc-hype .wcr-screen{width:60px}.wcr-row{gap:3px}}
+@container(max-width:205px){.wh-stamp,.wcr-q{display:none}}

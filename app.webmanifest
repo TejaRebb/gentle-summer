@@ -1,0 +1,21 @@
+{
+  "name": "Gentle Summer",
+  "short_name": "Gentle Summer",
+  "description": "Your daybook, notes, tasks and spending.",
+  "id": "./",
+  "start_url": "./#/today",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fbfaf7",
+  "theme_color": "#fbfaf7",
+  "icons": [
+    {"src":"icon-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"icon-512.png","sizes":"512x512","type":"image/png"},
+    {"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ],
+  "shortcuts": [
+    {"name":"Add transaction","url":"./#/money"},
+    {"name":"Tasks","url":"./#/tasks/all"},
+    {"name":"App savings","url":"./#/referrals"}
+  ]
+}
