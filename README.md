@@ -10,7 +10,7 @@ The application is called **gentle summer**. The solution, .NET namespace and lo
 
 | If you want to… | Start here |
 | --- | --- |
-| Continue development | Branch from `main` and run the .NET project below. Commit source files only. |
+| Continue development | For the flat UI, branch from `preview/mobile-refinement` and run the .NET project below. Commit source files only. |
 | Try the public client | [Open gentle summer](https://gentlesummer.com/). Its data stays in the current browser profile on that origin. |
 | Record money actually set aside | [Money → Real savings](https://gentlesummer.com/#/money/reserve) |
 | Track app benefits | Open Finance → App savings. The original `#/referrals` URL remains valid. |
@@ -35,7 +35,9 @@ The first six screens in the planned 25-screen reconstruction are Today, Tasks, 
 | Watched and travel | Partial catalogue and map experiences | `app.js` and related styles |
 | Cinemas, restaurants, grocery and vouchers | Partial entry and integration flows | Corresponding JS and CSS in the web root |
 | [Net worth](https://gentlesummer.com/#/accounts) | Seven account types, net balances, scheduled interest and EMI entries, repayments, due tickets and Payback fund. See the [screen guide](03-finance-net-worth-status.md). | `app.js` → `viewAccounts`, `processDues` and `finance.css` |
-| Money, subscriptions, assets, coupons and Plate | Finance previews. Full subscription rules remain incomplete. | `app.js` → `financeView`, `finance.css` and screen styles |
+| `#/money`, `#/money/YYYY-MM` | Monthly ledger balance, daily trend, income and spending, expandable entries, categories and budget envelopes | `app.js` → `ledger`, `ledgerTrend`, `spendingBreakdown` and `mobile.css` |
+| `#/money/reserve` | Real savings, recorded manually | `savings.js`, `finance.css` |
+| Subscriptions, assets, coupons and Plate | Finance previews. Full subscription rules remain incomplete. | `app.js` → `financeView`, `finance.css` and screen styles |
 | `#/vault` | Locked placeholder. Never store credentials or card data here. | `vault.js` |
 
 ### Architecture and data flow
@@ -88,14 +90,16 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 
 Open [the static preview](http://127.0.0.1:8080/). Check that two separate browser profiles have independent entries and that reloading retains edits. Only the generated `dist` contents belong on the hosting branch. Never use the repository root, the project directory or a local database as the public web root.
 
-GitHub Pages uses the root of `gh-pages`. Pushing to `main` alone does not release a site update. After a reviewed merge, a maintainer can publish using a fresh worktree. The following commands assume the canonical repository is `origin` and the release branch already exists.
+GitHub Pages serves the root of `gh-pages` at [gentlesummer.com](https://gentlesummer.com/). The mobile refinement release builds from `preview/mobile-refinement` and leaves `main` unchanged. Only the generated client belongs on `gh-pages`. Publishing the source branch alone leaves the live site unchanged. Use a clean source checkout and a separate release worktree. The following commands assume the canonical repository is `origin` and the release branch already exists.
 
 The production branch has a `CNAME` file containing `gentlesummer.com`. GoDaddy manages DNS. The four A records at `@` point to `185.199.108.153`, `185.199.109.153`, `185.199.110.153` and `185.199.111.153`. The `www` CNAME points to `mattaparthikp.github.io`. A normal code release needs no DNS changes. For a fork, use a separate Pages address and leave the production domain on the canonical repository.
 
 ```sh
 git fetch origin
-git switch main
-git pull --ff-only origin main
+git switch preview/mobile-refinement
+git pull --ff-only origin preview/mobile-refinement
+git status --short
+git rev-parse HEAD
 node build-public.mjs
 node verify-public.mjs
 node verify-mobile.mjs
@@ -193,7 +197,11 @@ The custom App savings module is at the end of apps.js and apps.css. Preserve it
 
 ## Current checkpoint
 
-See the [Watchlist report](03-watch-status.md), [Calendar report](03-calendar-status.md), [Notes and notebooks report](03-notes-status.md), [Tasks report](03-tasks-status.md), [Today / Daybook report](03-today-daybook-status.md), [integration report](04-integrations-status.md) and [rebuild notes](rebuild-notes.md) for implemented behavior, upcoming screens and known issues. The picker startup exception is intentional for source parity. The older README under wwwroot describes a previous version.
+The mobile refinement updates the existing six reconstructed screens and the Money preview. The header includes a theme toggle. Square controls, thin dividers and a three-colour rule carry through the phone and desktop layouts. The original serif headings, italic Daybook summaries and monospaced labels use compact sizes on phones. Shared styles and dock behaviour live in `Marginalia/wwwroot/mobile.css` and `mobile.js`.
+
+The update retains the existing storage keys and data format. After a release, open the app online, close all tabs and installed windows for the site, then reopen it to activate the new offline shell. Avoid clearing site data. Entries made on a separate preview domain remain there.
+
+See the [Net worth report](03-finance-net-worth-status.md), [Watchlist report](03-watch-status.md), [Calendar report](03-calendar-status.md), [Notes and notebooks report](03-notes-status.md), [Tasks report](03-tasks-status.md), [Today / Daybook report](03-today-daybook-status.md), [integration report](04-integrations-status.md) and [rebuild notes](rebuild-notes.md) for implemented behavior, upcoming screens and known issues. The picker startup exception is intentional for source parity. The older README under wwwroot describes a previous version.
 
 ## Browser checks
 

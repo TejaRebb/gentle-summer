@@ -4,7 +4,16 @@
 
 Paste this paragraph into the next chat and attach the next screen’s reference photos.
 
-> Continue [Gentle Summer](https://github.com/mattaparthikp/gentle-summer) from the latest main branch. Read HANDOFF.md, README.md and the relevant screen reports, then check the current code and Git status. We finished Finance → Net worth, screen 6 of 25. Implement the screen I name from the attached reference photos. Check line coverage and ask for missing ranges while continuing any independent work. Preserve the current design, existing data, Today customizations and App savings. Use isolated browser tests, check mobile and desktop layouts, and document gaps. Follow my instructions for committing or publishing. Tell me which version you actually verified.
+> Continue [Gentle Summer](https://github.com/mattaparthikp/gentle-summer) from `preview/mobile-refinement` for the flat mobile design. Read HANDOFF.md, README.md and the relevant screen reports, then check the current code and Git status. We finished Finance → Net worth, screen 6 of 25. Implement the screen I name from the attached reference photos. Check line coverage and ask for missing ranges while continuing any independent work. Preserve the current design, existing data, Today customizations and App savings. Use isolated browser tests, check mobile and desktop layouts, and document gaps. Follow my instructions for committing or publishing. Tell me which version you actually verified.
+
+## Mobile refinement checkpoint
+
+The design changes are in `49a1a5c` and `a418dc5`, based on `f8f5010`. Continue from the tip of `preview/mobile-refinement`. The release uses a separate commit on `gh-pages`. Check the remote refs and deployed assets before reporting what is live. Keep `main` unchanged for this release.
+
+- Today and Tasks share the compact entry row. Keep Today’s field free of placeholder text, the accessible New task label and the date and time controls. The phone header and the desktop sidebar share the sun mark and three-colour rule.
+- Money shows a daily running total and a horizontal category chart. Both use ledger prices and exclude transfers. The first three transactions are visible immediately. Preserve the heading gesture for the private view and the slash shortcut that expands transaction entry.
+- No schema or storage-key changes are needed. A preview domain and the live domain have separate browser data.
+- Check `verify-public.mjs`, `verify-mobile.mjs` and `verify-net-worth.mjs` against a fresh build. The mobile suite checks 21 routes at six widths, square corners at 390px, theme switching, offline restart, transaction undo, category display and private savings. Net worth covers both themes at 14 widths. Physical Android and iOS checks remain open.
 
 ## Net worth checkpoint
 
@@ -63,7 +72,7 @@ From the workspace parent, if the local SDK helper exists, run `source work/env.
 git status -sb
 git remote -v
 git worktree list
-git fetch origin main gh-pages
+git fetch origin main gh-pages preview/mobile-refinement
 git log -4 --oneline
 ```
 
@@ -95,4 +104,4 @@ node verify-net-worth.mjs
 
 Run the other affected suites listed in README and add checks for the new screen. Inspect desktop and narrow layouts with fictional data. Update the route table, screen count, report, test commands and this checkpoint. The root .gitignore uses an allowlist. Add explicit exceptions for new reports and test scripts and review the staged diff.
 
-When publishing is requested, push reviewed source to **main** first. GitHub Pages serves **gh-pages** from its root. Build and test dist from the intended source commit. Compare against the latest release checkout, preserve CNAME and .nojekyll, and publish only generated client files. No DNS changes are needed for a regular release. Verify HTTPS, the new HTML and the versioned assets against dist after Pages finishes. Report source and release commits separately. A documentation-only update requires no site rebuild.
+For this release, push the reviewed source to **preview/mobile-refinement** and verify its remote SHA before updating **gh-pages**. Leave **main** unchanged. GitHub Pages serves **gh-pages** from its root. Build and test dist from the intended source commit. Compare against the latest release checkout, preserve CNAME and .nojekyll, and publish only generated client files. No DNS changes are needed for a regular release. Verify HTTPS, the new HTML and the versioned assets against dist after Pages finishes. Report source and release commits separately. A documentation-only update requires no site rebuild. Before a later release from main, check that it includes the mobile changes to avoid reverting them.
