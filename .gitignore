@@ -40,4 +40,10 @@
 !/verify-mobile.mjs
 
 !/verify-net-worth.mjs
+!/verify-travel.mjs
+!/03-travel-status.md
+!/AGENTS.md
+!/CLAUDE.md
+!/.claude/
 !/03-finance-net-worth-status.md
+/.claude/settings.local.json
