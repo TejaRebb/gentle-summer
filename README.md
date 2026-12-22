@@ -132,9 +132,9 @@ Use **Expense** or **Income** beside the balance. Enter the amount and a name or
 
 Tap a transaction to edit or delete it. Undo is available immediately after deletion. Changing the account, amount or direction reverses the original posting first. The two-arrow button records a transfer between accounts, or to or from Outside. Transfers change balances and appear in history but stay out of income, spending and budgets. The app records movements and never initiates payments.
 
-The arrows beside **Money** change the month. Monthly balance equals income minus ledger spending. Drag across the chart to inspect the daily balance. Select **Spending** to see all expense categories and tap a category to filter the list. Search matches the name, category, account or amount within the selected month. Use **View all** for older rows.
+The arrows beside **Money** change the month. Monthly balance equals income minus ledger spending. Drag across the chart to inspect the daily balance. The **Spending** bar shows the three largest categories and leaves the remaining share uncoloured. Select the tile to see all categories, then tap a category to filter the list. Search matches the name, category, account or amount within the selected month. Use **View all** for older rows.
 
-Tap **Budget** to set a monthly limit. Leave Category blank for the whole month. A whole-month limit takes priority on the gauge. With only category limits, the gauge measures spending in those categories against their combined limits. Tap a saved limit to change or remove it. Older recurring limits still apply unless overridden for that month.
+Tap **Budget** to set a monthly limit. Leave Category blank for the whole month. The **Budget** tile shows the limit, percentage used and amount left or over. A whole-month limit takes priority. With only category limits, the bar measures spending in those categories against their combined limits. Tap a saved limit to change or remove it. Older recurring limits still apply unless overridden for that month.
 
 **Real savings** tracks money already set aside through manual deposits and withdrawals. Recording a discount never creates a deposit.
 

@@ -41,13 +41,59 @@ try{
     await fill('amount',amount)
   }
   const checkLayout=async()=>{
-    const over=await p.evaluate(()=>[...document.querySelectorAll('html,.money-page,.money-card,.m-gauge,.m-list-head,.money-sheet[open],.m-pair,.flow-top,.flow-rows,.m-types,.m-actions,.txn-list .row,.m-filters,.spending-item')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className+' '+(e.scrollWidth-e.clientWidth)))
+    const over=await p.evaluate(()=>[...document.querySelectorAll('html,.money-page,.money-card,.m-budget-bar,.m-list-head,.money-sheet[open],.m-pair,.flow-top,.flow-rows,.m-types,.m-actions,.txn-list .row,.m-filters,.spending-item')].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className+' '+(e.scrollWidth-e.clientWidth)))
     assert.deepEqual(over,[],JSON.stringify([p.viewportSize(),over]))
   }
   await p.goto('http://127.0.0.1:'+server.address().port+'/#/money')
   await p.waitForSelector('.m-chart')
   await p.waitForFunction(()=>navigator.serviceWorker.controller)
   await checkLayout()
+  assert.match(await p.innerText('.breakdown'),/No expenses yet/)
+  const moneyUrl=p.url()
+  const desktop=await browser.newPage({viewport:{width:1280,height:880},reducedMotion:'reduce',serviceWorkers:'block'})
+  desktop.setDefaultTimeout(4000)
+  desktop.on('pageerror',e=>errors.push(e.message))
+  await desktop.goto(moneyUrl)
+  for(const [index,destination] of ['#accForm','.reserve-book'].entries()){
+    for(const page of [p,desktop]){
+      const tile=page.locator('.money-links a').nth(index)
+      await tile.scrollIntoViewIfNeeded()
+      // Probe the entire nav half, including the padding and the divider side.
+      const point=await tile.evaluate((a,index)=>{
+        const {x,y,width,height}=a.parentElement.getBoundingClientRect()
+        const left=x+index*width/2, right=left+width/2
+        for(const [px,py] of [[left+14,y+2],[right-14,y+height-2],[left+2,y+height/2],[right-2,y+height/2]]){
+          if(document.elementFromPoint(px,py)?.closest('a')!==a)throw Error('Missed '+a.href+' at '+[px,py])
+        }
+        return {x:index?left+4:right-4,y:index?y+3:y+height-3}
+      },index)
+      if(page===p)await page.touchscreen.tap(point.x,point.y)
+      else{
+        const background=()=>tile.evaluate(a=>getComputedStyle(a).backgroundColor)
+        await page.mouse.move(1,1)
+        const idle=await background()
+        await page.mouse.move(point.x,point.y)
+        const hover=await background()
+        assert.notEqual(hover,idle)
+        await page.mouse.down()
+        assert.notEqual(await background(),hover)
+        await page.mouse.up()
+      }
+      await page.waitForSelector(destination,{state:'attached'})
+      await page.goto(moneyUrl)
+      await page.waitForSelector('.money-links')
+    }
+    const link=desktop.locator('.money-links a').nth(index)
+    await desktop.keyboard.press('Tab')
+    await link.focus()
+    assert.ok(await link.evaluate(a=>a.matches(':focus-visible') && parseFloat(getComputedStyle(a).outlineOffset)<0))
+    await desktop.keyboard.press('Enter')
+    await desktop.waitForSelector(destination,{state:'attached'})
+    await desktop.goto(moneyUrl)
+    await desktop.waitForSelector('.money-links')
+  }
+  await desktop.close()
+  console.log('Net worth and Real savings edge taps, full hover, press and keyboard navigation passed.')
   await p.evaluate(()=>localStorage.setItem('marginalia.keys','1'))
   await seed({accounts:[{name:'Bank',id:'bank',balance:1000,type:'bank'},{name:'Card',id:'card',balance:500,type:'card'}],cinemas:[{name:'Screen 1',id:'s1'}]})
   await add('Income','Salary','4500.50')
@@ -107,7 +153,9 @@ try{
   await tap('.m-budget')
   await fill('amount','100')
   await save()
-  assert.equal(await p.innerText('.m-gauge b'),'90%')
+  assert.equal(await p.innerText('.m-budget-used b'),'90%')
+  assert.equal(await p.locator('.m-budget-bar i').evaluate(i=>i.style.width),'90%')
+  assert.match(await p.innerText('.m-budget'),/Left\s+₹10/)
   await tap('.m-budget')
   await tap('.m-another')
   await fill('category','Food')
@@ -117,7 +165,7 @@ try{
   assert.match(await p.innerText('.money-sheet'),/₹90 \/ ₹105/)
   await tap('[data-limit="0"]')
   await tap('.m-remove')
-  assert.equal(await p.innerText('.m-gauge b'),'86%')
+  assert.equal(await p.innerText('.m-budget-used b'),'86%')
   await tap('[aria-label="Previous month"]')
   await p.waitForSelector('.reset-month')
   assert.match(await p.innerText('.m-budget'),/Set a budget/)
@@ -164,7 +212,10 @@ try{
   console.log('Budgets, month changes, category drill-down, type and text filtering, chart, cinema sync and shortcuts passed.')
   const large=(await load()).txns
   large.push({amount:12789123.55,id:'large',type:'out',note:'Long name '.repeat(8),cat:'Unbroken'.repeat(10),at:new Date('2026-12-22T00:00:00+05:30').getTime()})
-  await seed({txns:large})
+  await seed({txns:large,budgets:{envelopes:[{name:'',month:'2026-12',amount:30000}]}})
+  assert.equal(await p.locator('.m-budget-bar.m-out i').evaluate(i=>i.style.width),'100%')
+  assert.match(await p.innerText('.m-budget'),/Over/)
+  assert.equal(await p.locator('.breakdown .spending-bar i').count(),3)
   await context.setOffline(true)
   await p.reload()
   await p.waitForSelector('.txn-list')
@@ -173,6 +224,8 @@ try{
     for(const width of [320,360,390,430,740,761,768,844,980,981,1024,1366]){
       await p.setViewportSize({width,height:width===844?390:740})
       await checkLayout()
+      const wrapped=await p.evaluate(()=>[...document.querySelectorAll('.m-net strong,.flow-rows b,.m-insights b,.txn-value b')].filter(el=>el.offsetHeight>parseFloat(getComputedStyle(el).lineHeight)+1).map(el=>el.textContent))
+      assert.deepEqual(wrapped,[], 'Wrapped amounts at '+width+': '+wrapped)
       await tap('.txn-list .row')
       await tap('.m-compare')
       await checkLayout()

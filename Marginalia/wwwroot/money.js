@@ -16,7 +16,7 @@ window.mountMoney = function(ctx, route) {
     return '#/money/'+d.toISOString().slice(0,7);
   };
   const paths={
-    up:'M12 19V5m-6 6 6-6 6 6',down:'M12 5v14m-6-6 6 6 6-6',
+    minus:'M5 12h14',
     transfer:'M3 7h17l-4-4m5 14H4l4 4',plus:'M12 5v14M5 12h14',
     close:'M6 6l12 12M6 18 18 6',next:'m9 5 7 7-7 7',prev:'m15 5-7 7 7 7',
     search:'M17 17l5 5M19 11a8 8 0 1 1-16 0 8 8 0 1 1 16 0',
@@ -42,7 +42,7 @@ window.mountMoney = function(ctx, route) {
     ['Travel','travel',/flight|hotel|travel/],['Health','bill',/pharmacy|hospital|doctor|health/]
   ];
   const pattern=name=>categories.find(([, ,re])=>re.test(key(name)));
-  const picture=t=>t.kind==='Income'?'up':t.kind==='Transfer'?'transfer':
+  const picture=t=>t.kind==='Income'?'plus':t.kind==='Transfer'?'transfer':
     /coffee|cafe|tea\b/.test(key(t.name))?'coffee':pattern(t.category)?.[1]||pattern(t.name)?.[1]||'bill';
   // Older comparisons are private. Only deliberately public comparisons can show paid amounts.
   const tx=ledgerRows().filter(t=>t.due.slice(0,7)===month).reverse().sort((a,b)=>b.due.localeCompare(a.due)).map(t=>{
@@ -54,6 +54,7 @@ window.mountMoney = function(ctx, route) {
   const total=kind=>tx.reduce((n,t)=>n+(t.kind===kind?t.value:0),0);
   const income=total('Income'),spent=total('Expense'),net=income-spent;
   const saved=tx.reduce((n,t)=>n+t.discount,0);
+  const wideTotals=[income,spent,saved].some(amount=>cash(amount/100).length>10);
   const groups=new Map();
   for(const t of tx)if(t.kind==='Expense'){
     const k=key(t.category), item=groups.get(k)||{name:t.category,value:0};
@@ -90,9 +91,8 @@ window.mountMoney = function(ctx, route) {
     const ticks=Array.from({length:intervals+1},(_,i)=>Math.round(last*i/intervals));
     return `<div class="m-chart">
       <svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">
-       <defs><linearGradient id="m-fill" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".19"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+       <path d="M0 13H400 M0 51.5H400 M0 90H400" stroke="var(--rule)" stroke-dasharray="2 5" fill="none"/>
        <path d="M0 ${y(0)}H400" stroke="var(--muted)" opacity=".35" stroke-dasharray="2 4"/>
-       <path d="${line} V100 H0Z" fill="url(#m-fill)"/>
        <path d="${line}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>
       </svg>
       <i class="m-guide"></i><i class="m-point"></i><output hidden></output>
@@ -100,23 +100,26 @@ window.mountMoney = function(ctx, route) {
       <div class="m-axis">${ticks.map(i=>`<span>${i?dayLabel(i):'Start'}</span>`).join('')}</div>
     </div>`;
   }
-  function bars(items){
-    return items.map(({name,value})=>`<div class="spending-item">
-      <span>${esc(name)}</span><b>${fmt(value)}</b>
-      <div class="spending-bar"><i style="width:${100*value/(spent||1)}%"></i></div>
-    </div>`).join('');
+  function categoryRow({name,value},index){
+    return `<span class="spending-item"${index==null?'':` data-rank="${index+1}"`}><span>${esc(name)}</span><b>${fmt(value)}</b></span>`;
   }
-  function gauge(){
-    const percent=limit?Math.round(100*used/limit):0;
-    const gaugeText=percent>999?'999%+':percent+'%';
-    return `<div class="m-gauge">
-      <svg viewBox="0 0 144 76" aria-hidden="true">
-       <defs><linearGradient id="m-spectrum"><stop stop-color="#f26432"/><stop offset=".45" stop-color="#f0b641"/><stop offset="1" stop-color="#62ad70"/></linearGradient></defs>
-       <path d="M6 70a66 64 0 0 1 132 0" stroke="var(--faint)"/>
-       <path d="M6 70a66 64 0 0 1 132 0" stroke="url(#m-spectrum)" opacity="${!limit?'.55':1}" pathLength="100" stroke-dasharray="${limit?Math.min(100,100*used/limit):100} 100"/>
-      </svg>
-      <b>${limit?gaugeText:icon('plus')}</b>
-    </div><small class="${limit&&used>limit?'m-out':''}">${limit?fmt(Math.abs(limit-used))+(used>limit?' over':' left'):'Set a budget'}</small>`;
+  function spendingSummary(){
+    if(!spent)return '<span class="m-empty-insight">No expenses yet</span>';
+    const top=sorted.slice(0,3);
+    // Keep the unlisted share visible on the track, without inventing an extra category.
+    return `<span class="spending-bar" aria-hidden="true">
+      ${top.map(t=>`<i style="width:${100*t.value/spent}%"></i>`).join('')}
+    </span>${top.map(categoryRow).join('')}`;
+  }
+  function budgetSummary(){
+    if(!limit)return `<span class="m-empty-insight m-set-limit">${icon('plus')}Set a budget</span>`;
+    const percent=100*used/limit;
+    const over=used>limit;
+    const text=percent>999?'999%+':Math.round(percent)+'%';
+    return `<span class="m-budget-bar${over?' m-out':''}" aria-hidden="true"><i style="width:${Math.min(100,percent)}%"></i></span>
+      <span class="m-budget-row">Limit <b>${fmt(limit)}</b></span>
+      <span class="m-budget-row m-budget-used">Used <b>${text}</b></span>
+      <span class="m-budget-row${over?' m-out':''}">${over?'Over':'Left'} <b>${fmt(Math.abs(limit-used))}</b></span>`;
   }
   const jump=(href,graphic,label,sub,cls='')=>`<a class="${cls}" href="#/${href}">${icon(graphic)}<span>${label}<small>${sub}</small></span>${icon('next')}</a>`;
   main.innerHTML=`<div class="money-page fade">
@@ -131,18 +134,22 @@ window.mountMoney = function(ctx, route) {
       <section class="money-card flow">
         <div class="flow-top"><div><span>Monthly balance</span>
           <div class="m-net"><strong>${fmt(net)}</strong>${income&&net>0?`<small>${Math.round(net*100/income)}% kept</small>`:''}</div></div>
-          <button data-new="Expense" aria-label="Add expense">${icon('down')}Expense</button>
-          <button data-new="Income" aria-label="Add income">${icon('up')}Income</button>
+          <div class="m-quick" role="group" aria-label="Add transaction">
+            <button data-new="Expense" aria-label="Add expense" aria-haspopup="dialog">${icon('minus')}Expense</button>
+            <button data-new="Income" aria-label="Add income" aria-haspopup="dialog">${icon('plus')}Income</button>
+          </div>
         </div>
         ${chart()}
-        <div class="flow-rows"><div>Income<b class="m-in">${fmt(income)}</b></div><div>Spent<b class="m-out">${fmt(spent)}</b></div><div>Discounts<b>${fmt(saved)}</b></div></div>
+        <div class="flow-rows${wideTotals?' m-wide':''}"><div>Income<b class="m-in">${fmt(income)}</b></div><div>Spent<b class="m-out">${fmt(spent)}</b></div><div>Discounts<b>${fmt(saved)}</b></div></div>
       </section>
     </header>
     <aside class="m-insights">
-      <button class="money-card breakdown" data-panel="categories"><span class="m-heading">Spending ${icon('next')}</span>
-        ${sorted.length?bars(sorted.slice(0,3)):`<span class="m-empty-bars">${icon('shop')}${icon('food')}${icon('travel')}</span><small>By category</small>`}
+      <button class="money-card breakdown" data-panel="categories" aria-haspopup="dialog">
+        <span class="m-heading">Spending ${icon('next')}</span>${spendingSummary()}
       </button>
-      <button class="money-card m-budget" data-panel="budget"><span class="m-heading">${budget||!limit?'Budget':'Budgets'} ${icon('next')}</span>${gauge()}</button>
+      <button class="money-card m-budget" data-panel="budget" aria-haspopup="dialog">
+        <span class="m-heading">${budget||!limit?'Budget':'Budgets'} ${icon('next')}</span>${budgetSummary()}
+      </button>
     </aside>
     <section class="money-card txn-list">
       <div class="m-list-head"><h2>Transactions</h2>
@@ -216,7 +223,7 @@ window.mountMoney = function(ctx, route) {
       const meta=[shortDate(fromIso(t.due)),t.kind==='Transfer'?null:t.category,account(t)].filter(Boolean).join(' · ');
       const sign=t.kind==='Income'?'+':t.kind==='Expense'?'−':'';
       return `<button class="row" data-row="${i}">
-        <i class="m-glyph m-${picture(t)}">${icon(picture(t))}</i>
+        <i class="m-glyph">${icon(picture(t))}</i>
         <span><b>${esc(t.name||t.category)}</b><small>${esc(meta)}</small></span>
         <span class="m-cell">${esc(t.category)}</span><span class="m-cell">${esc(account(t)||'—')}</span>
         <span class="m-cell">${shortDate(fromIso(t.due))}</span>
@@ -246,7 +253,7 @@ window.mountMoney = function(ctx, route) {
   });
   $('[data-panel=categories]').onclick=()=>{
     show('Spending by category',sorted.length?sorted.map((item,i)=>
-      `<button class="m-category" data-group="${i}">${bars([item])}${icon('next')}</button>`).join(''):
+      `<button class="m-category" data-group="${i}"><span class="m-detail">${categoryRow(item)}<span class="spending-bar" aria-hidden="true"><i style="width:${100*item.value/(spent||1)}%"></i></span></span>${icon('next')}</button>`).join(''):
       '<p>Add an expense to start tracking spending by category.</p><button class="m-save" data-new="Expense">Add expense</button>');
     for(const b of sheet.querySelectorAll('[data-group]'))b.onclick=()=>{
       sheet.close();search(true,sorted[b.dataset.group].name);filters.scrollIntoView({block:'nearest'});
