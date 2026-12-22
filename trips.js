@@ -56,7 +56,7 @@ window.tripPlanner = (() => {
   const total = (items, k) => Math.round(items.reduce((s, x) => s + num(x[k]), 0) * 100) / 100;
   const costs = x => [num(x.est) && inr(num(x.est)) + ' planned', num(x.amount) && inr(num(x.amount)) + ' spent'].filter(Boolean).join(' · ');
 
-  let ctx, trip, tab, modal, map, addDay = {}, lastMove;
+  let ctx, trip, tab, modal, map, addDay = {}, lastMove, undos = [];
   const mine = k => (ctx.db.plans || []).filter(x => x.parent === trip.id && tabOf(x.tab) === k);
   const item = id => (ctx.db.plans || []).find(x => x.id === id && x.parent === trip.id);
   const tabOf = t => t === 'itinerary' ? 'days' : t === 'packing' ? 'pack' : t || 'story';
@@ -81,7 +81,14 @@ window.tripPlanner = (() => {
     change();
     if (ctx.save() === false) { back(); return false; }
     if (moving) lastMove?.remove();
+    // An older Undo would also throw away this newer change, or strand it in a trip that no longer exists.
+    undos = undos.filter(u => {
+      const stale = items.some(x => u.items.includes(x) || u.added.some(t => t.id === x.parent));
+      if (stale) u.note.remove();
+      return !stale && u.note.isConnected;
+    });
     const note = ctx.toast(title, body, ctx.undo(back), 7000);
+    undos.push({ note, items, added: before.filter(b => b.at < 0).map(b => b.x) });
     if (moving) lastMove = note;
     return true;
   }
@@ -193,7 +200,7 @@ window.tripPlanner = (() => {
       const shift = by ? [...mine('days'), ...mine('story')].filter(p => dayOf(p.day)) : [];
       const kept = by && mine('book').length ? ' Bookings kept their own dates.' : '';
       return commit([t, ...shift], () => {
-        Object.assign(t, x, { place: x.name });
+        Object.assign(t, x, { place: x.name === nameOf(t) && t.place || x.name });
         shift.forEach(p => { p.day = plusDays(p.day, by); });
       }, 'Trip saved', shift.length ? `The day plan moved with it.${kept}` : dates(t));
     }, ['Delete trip', () => {
@@ -229,19 +236,20 @@ window.tripPlanner = (() => {
       <section class="tv-day tv-ideas"><header><h2>Ideas</h2><small>Places without a day</small></header>
         <ol class="tv-list" data-day="" aria-label="Ideas">${ideas().map(placeRow).join('')}</ol></section>`;
   }
+  const clearForm = () => ctx.main.querySelector('.tv form').reset();
   function addPlace(x, day) {
     const p = fresh('days', { ...x, day });
     addDay[trip.id] = day;
-    if (add(p, 'Added to ' + dayName(day), p.name)) { redraw(); ctx.main.querySelector('#tvName')?.focus({ preventScroll: true }); }
+    if (add(p, 'Added to ' + dayName(day), p.name)) { clearForm(); redraw(); ctx.main.querySelector('#tvName')?.focus({ preventScroll: true }); }
   }
   function editPlace(x) {
-    const day = daysOf(trip).includes(dayOf(x.day)) ? x.day : '';
+    const day = shownDay(x);
     sheet('Edit place', text('name', 'Place', x.name) + choose('day', 'Day', dayOptions('Ideas'), day) + text('note', 'Note', x.note) +
       pair(rupees('est', 'Planned ₹', x.est), rupees('amount', 'Spent ₹', x.amount)) + (x.addr ? `<p>${esc(x.addr)}</p>` : ''), 'Save', v => {
       if (!v.name.trim()) return 'Enter a place.';
       const problem = readMoney(v);
       if (problem) return problem;
-      return commit([x], () => { Object.assign(x, v, { name: v.name.trim() }); if (v.day !== day) place(x, v.day); }, 'Place saved', x.name);
+      return commit([x], () => { Object.assign(x, v, { name: v.name.trim(), day: x.day }); if (v.day !== day) place(x, v.day); }, 'Place saved', x.name);
     }, removal(x, 'Remove place'));
   }
   const removal = (x, name) => [name, () => commit([x], () => drop(x), 'Removed', x.name)];
@@ -253,11 +261,13 @@ window.tripPlanner = (() => {
     const spot = before ? arr.indexOf(before) : -1;
     if (spot < 0) arr.push(x); else arr.splice(spot, 0, x);
   }
-  const listOf = x => { const d = daysOf(trip).includes(dayOf(x.day)) ? x.day : ''; return { day: d, items: d ? onDay(d) : ideas() }; };
+  // The day a form shows. A day outside the trip shows as none and is kept unless another is chosen.
+  const shownDay = x => daysOf(trip).includes(dayOf(x.day)) ? dayOf(x.day) : '';
+  const listOf = x => { const d = shownDay(x); return { day: d, items: d ? onDay(d) : ideas() }; };
   function move(x, day, before) {
     const { day: from, items } = listOf(x), i = items.indexOf(x);
     if (before === x || (from === day && (items[i + 1] || null) === (before || null))) return;
-    if (commit([x], () => place(x, day, before), from === day ? 'Order changed' : 'Moved to ' + dayName(day), x.name, true)) redraw();
+    if (commit([x], () => place(x, from === day ? x.day : day, before), from === day ? 'Order changed' : 'Moved to ' + dayName(day), x.name, true)) redraw();
   }
   function nudge(x, by) {
     const { day, items } = listOf(x), i = items.indexOf(x), to = i + by;
@@ -371,7 +381,7 @@ window.tripPlanner = (() => {
   // What a booking means on a given day, or null.
   function bookingOn(b, d) {
     const from = dayOf(b.day), to = dayOf(b.endDay);
-    if (d === from) return { time: b.time, what: isStay(b) ? 'Check in' : b.kind + ' departs' };
+    if (d === from) return { time: b.time, what: isStay(b) ? 'Check in' : b.kind + ' departs', until: d === to && clock(b.endTime) ? (isStay(b) ? 'check out ' : 'arrives ') + clock(b.endTime) : '' };
     if (d === to) return { time: b.endTime, what: isStay(b) ? 'Check out' : b.kind + ' arrives' };
     if (isStay(b) && from < d && d < to) return { time: '', what: 'Staying' };
     return null;
@@ -379,7 +389,7 @@ window.tripPlanner = (() => {
   function bookingLines(d, read) {
     const list = mine('book').map(b => ({ b, on: bookingOn(b, d) })).filter(x => x.on)
       .sort((x, y) => (x.on.time || '99').localeCompare(y.on.time || '99'));
-    const inner = ({ b, on }) => `<span>${esc([on.what, clock(on.time)].filter(Boolean).join(' · '))}</span><b>${esc(b.name)}</b>${route(b) ? `<small>${esc(route(b))}</small>` : ''}`;
+    const inner = ({ b, on }) => `<span>${esc([on.what, clock(on.time), on.until].filter(Boolean).join(' · '))}</span><b>${esc(b.name)}</b>${route(b) ? `<small>${esc(route(b))}</small>` : ''}`;
     return list.length ? `<ul class="tv-book">${list.map(x => read ? `<li>${inner(x)}</li>` : `<li data-id="${esc(x.b.id)}"><button type="button" data-tv="booking">${inner(x)}</button></li>`).join('')}</ul>` : '';
   }
   function bookView() {
@@ -489,8 +499,9 @@ window.tripPlanner = (() => {
       ${mine('story').map(x => `<div class="tv-item" data-id="${esc(x.id)}"><button type="button" class="tv-name" data-tv="note"><small>${dayOf(x.day) ? label(x.day) : 'Whole trip'}</small><span class="tv-text">${esc(x.name)}</span></button></div>`).join('') || '<div class="empty"><div class="big">No notes yet.</div>They become the story of the trip once it ends.</div>'}`;
   }
   function editNote(x) {
-    sheet('Edit note', `<label>Note<textarea name="name" rows="6" maxlength="5000">${esc(x.name)}</textarea></label>` + choose('day', 'Day', dayOptions('Whole trip'), dayOf(x.day)), 'Save', v =>
-      v.name.trim() ? commit([x], () => Object.assign(x, v, { name: v.name.trim() }), 'Note saved') : 'Write something first.', removal(x, 'Remove note'));
+    const day = shownDay(x);
+    sheet('Edit note', `<label>Note<textarea name="name" rows="6" maxlength="5000">${esc(x.name)}</textarea></label>` + choose('day', 'Day', dayOptions('Whole trip'), day), 'Save', v =>
+      v.name.trim() ? commit([x], () => Object.assign(x, v, { name: v.name.trim(), day: v.day === day ? x.day : v.day }), 'Note saved') : 'Write something first.', removal(x, 'Remove note'));
   }
 
   // ---- a finished trip reads as one page
@@ -507,7 +518,7 @@ window.tripPlanner = (() => {
       }).join('')}
       ${others.length ? `<section><h2>Bookings</h2><ul class="tv-seen">${others.map(b => `<li><b>${esc(b.name)}</b><small>${esc([b.kind, route(b), dayOf(b.day) && label(b.day)].filter(Boolean).join(' · '))}</small></li>`).join('')}</ul></section>` : ''}
       ${left.length ? `<section><h2>For next time</h2><ul class="tv-seen">${left.map(x => `<li><b>${esc(x.name)}</b></li>`).join('')}</ul></section>` : ''}
-      ${money.length ? '' : '<div class="empty"><div class="big">Nothing written down.</div>Add a note while you still remember it.</div>'}</article>
+      ${money.some(x => tabOf(x.tab) !== 'pack') ? '' : '<div class="empty"><div class="big">Nothing written down.</div>Add a note while you still remember it.</div>'}</article>
       <div class="tabs"><a href="${base}/map">Map</a><a href="${base}/spend">Costs</a><a href="${base}/story">Add a note</a><a href="${base}/days">Edit trip</a></div>`;
   }
 
@@ -515,19 +526,29 @@ window.tripPlanner = (() => {
   const views = { days: planView, map: mapView, book: bookView, spend: spendView, pack: packView, story: storyView, read: readView };
   function redraw(still = true) {
     const past = phase(trip) === 'past', base = '#/travel/' + esc(trip.id);
-    const typed = still && ctx.main.querySelector('#tvName')?.value;
+    // Undo and edits redraw the same tab. Keep what is half-typed, and keep keyboard focus on its item.
+    const key = trip.id + '/' + tab, old = ctx.main.querySelector('.tv'), same = old?.dataset.key === key;
+    const typed = same ? [...old.querySelectorAll(tab === 'story' ? 'form :is(textarea, select)' : 'form input')].map(el => [el.name, el.value]) : [];
+    const at = same && old.contains(document.activeElement) ? document.activeElement : null;
+    const focus = [at?.closest('[data-id]')?.dataset.id, at?.closest('[data-tv]')?.dataset.tv];
     try { map?.remove(); } catch { }
     map = null;
     const tabs = tab === 'read' ? '' : `<nav class="tabs tv-tabs" aria-label="Trip">${past ? `<a href="${base}">Read</a>` : ''}${TABS.map(([k, n]) => `<a href="${base}/${k}" ${k === tab ? 'class="on" aria-current="page"' : ''}>${n}</a>`).join('')}</nav>`;
-    ctx.main.innerHTML = `<div class="tv ${still ? '' : 'fade'}"><header class="page"><div class="eyebrow"><a href="#/travel">← All trips</a></div><h1>${esc(nameOf(trip))}.</h1>
+    ctx.main.innerHTML = `<div class="tv ${still ? '' : 'fade'}" data-key="${esc(key)}"><header class="page"><div class="eyebrow"><a href="#/travel">← All trips</a></div><h1>${esc(nameOf(trip))}.</h1>
       <p class="lede">${esc([trip.country, dates(trip), past ? '' : countdown(trip)].filter(Boolean).join(' · '))} <button type="button" class="lbl" data-tv="trip">Edit</button></p></header>${tabs}${views[tab]()}</div>`;
     const root = ctx.main.firstElementChild, form = root.querySelector('form');
     root.addEventListener('click', act);
-    if (form) form.onsubmit = submit;
+    if (form) {
+      form.onsubmit = submit;
+      for (const [name, value] of typed) {
+        const el = form.elements[name];
+        if (el?.options ? [...el.options].some(o => o.value === value) : el && value) el.value = value;
+      }
+    }
+    if (focus[1]) root.querySelector(`${focus[0] ? `[data-id="${CSS.escape(focus[0])}"] ` : ''}[data-tv="${focus[1]}"]`)?.focus({ preventScroll: true });
     if (tab === 'days') {
       bindDrag(root);
-      const name = root.querySelector('#tvName'), pick = form.elements.day;
-      if (typed && !name.value) name.value = typed;
+      const pick = form.elements.day;
       pick.onchange = () => { addDay[trip.id] = pick.value; };
     }
     if (tab === 'map') drawMap();
@@ -537,10 +558,10 @@ window.tripPlanner = (() => {
     const form = e.target, v = Object.fromEntries(new FormData(form));
     v.name = v.name.trim();
     if (!v.name) return void ctx.toast('Type something first.');
-    if (tab === 'days') { form.elements.name.value = ''; return addPlace({ name: v.name }, v.day); }
+    if (tab === 'days') return addPlace({ name: v.name }, v.day);
     const problem = tab === 'spend' && (readMoney(v) || (num(v.est) || num(v.amount) ? '' : 'Enter a planned or spent amount.'));
     if (problem) return void ctx.toast('Check the amount', problem);
-    if (add(fresh(tab, v), 'Added', v.name.slice(0, 80))) { redraw(); ctx.main.querySelector('form [name=name]')?.focus({ preventScroll: true }); }
+    if (add(fresh(tab, v), 'Added', v.name.slice(0, 80))) { form.reset(); redraw(); ctx.main.querySelector('form [name=name]')?.focus({ preventScroll: true }); }
   }
   function act(e) {
     const el = e.target.closest('[data-tv]');
@@ -564,7 +585,7 @@ window.tripPlanner = (() => {
       }
       case 'search': {
         const input = form.elements.name;
-        return search(input.value.trim(), ctx.main.querySelector('.tv-hits'), hit => { input.value = ''; addPlace(hit, form.elements.day.value); });
+        return search(input.value.trim(), ctx.main.querySelector('.tv-hits'), hit => addPlace(hit, form.elements.day.value));
       }
       case 'locate': return search(x.name, el.closest('li').querySelector('.tv-hits'), h => {
         if (commit([x], () => Object.assign(x, { lat: h.lat, lng: h.lng, addr: h.addr }), 'Pinned', x.name)) redraw();
