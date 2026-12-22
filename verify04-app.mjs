@@ -62,7 +62,7 @@ try{
  assert.equal((await stored()).notes[0].title,'Welcome to Marginalia')
  assert.equal((await stored()).notebooks[0].name,'Loose pages')
  assert.equal(await p.locator('link[rel=stylesheet][href*="?v="]').count(),26)
- assert.equal(await p.locator('script[src*="?v="]').count(),10)
+ assert.equal(await p.locator('script[src*="?v="]').count(),11)
  assert.equal(await p.locator('nav.toc').evaluate(e=>e.offsetWidth),250)
  assert.equal(await p.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(251, 250, 247)')
  await p.click('#hkBtn');await p.click('#helpBtn')
@@ -137,6 +137,7 @@ try{
  await p.fill('#apSearch','train')
  assert.equal(await p.locator('[data-brand]:visible').count(),0)
  await goto('travel');await p.waitForTimeout(400)
+ for(const [k,v] of [['due','2030-01-10'],['end','2030-01-12']])await p.locator('form[data-add=trips] [name='+k+']').evaluate((el,v)=>{el.value=v},v)
  await submit('trips',{name:'Bengaluru'});await p.waitForTimeout(400)
  for(const tab of ['story','days','spend','pack']){
   await goto('travel/'+(await server()).trips[0].id+'/'+tab)

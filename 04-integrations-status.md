@@ -5,8 +5,8 @@ The ten photographs cover the document through line 490. The supplied excerpts a
 ## What the browser sends
 
 - Watchlist and Watched send searches and missing-cover titles to iTunes, TVMaze and Jikan. Kitsu handles failed Jikan searches. Wikipedia, Wikidata and Commons supply fallback artwork. The page caches successful searches. Failed poster lookups wait 24 hours before another attempt. Series use up to four Wikipedia queries as shown in the code. TVMaze and Jikan episode lists persist with the title.
-- Wanderlog sends home and place queries to Nominatim. The default home is Hyderabad, India. Coordinates persist with the notebook. Local storage holds silhouettes in marginalia.shapes2 and the Natural Earth outline in marginalia.land. A shared queue spaces Nominatim requests by at least 1.1 seconds within this tab, including country retries.
-- Restaurants loads Leaflet 1.9.4 from unpkg and uses OpenStreetMap tiles. Saved coordinates produce pins. The empty view centres on Bengaluru. Q2 keeps detail geocoding and location controls hidden.
+- Travel sends home and place queries to Nominatim. Inside a trip, a search is sent only when Search or Find is pressed. The default home is Hyderabad, India. Coordinates persist with the notebook. Local storage holds silhouettes in marginalia.shapes2 and the Natural Earth outline in marginalia.land. A shared queue spaces Nominatim requests by at least 1.1 seconds within this tab, including country retries. Each request gives up after 12 seconds.
+- Restaurants and the trip map load Leaflet 1.9.4 from unpkg and use OpenStreetMap tiles. Saved coordinates produce pins. The empty view centres on Bengaluru. Q2 keeps detail geocoding and location controls hidden.
 - Apps includes 26 bus and 27 hotel destinations. These are editable static links. Coupon examples come from the photos and have not been checked for current validity.
 
 ## Decisions and limits

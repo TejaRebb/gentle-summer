@@ -32,7 +32,8 @@ The first six screens in the planned 25-screen reconstruction are Today, Tasks, 
 | `#/apps/bus` and `#/apps/hotel` | Travel catalogue, offer links, copied codes and local edits | First part of `apps.js`. Keep this separate from the personal savings records. |
 | [`#/calendar`](https://gentlesummer.com/#/calendar) | Monday–Sunday schedule, next five tasks, overlapping meetings, reminder pins and half-hour bookings | `app.js` → `viewCalendar`, `calendar.css` |
 | [Watchlist](https://gentlesummer.com/#/watch/movie) | Five queues, catalogue lookup, posters, cinema bookings, priority, episode progress, ratings and Undo | `app.js` → `viewWatch`, `watch.css`, `watch-shelf.css`, `cin-book2.css` |
-| Watched and travel | Partial catalogue and map experiences | `app.js` and related styles |
+| `#/travel` | Trips by date, day plan with Ideas, numbered map, bookings, trip money, packing and past trips. See the [travel report](03-travel-status.md). | `trips.js`, `travel-home.css`, `travel-trip.css` |
+| Watched | Partial catalogue experience | `app.js` and related styles |
 | Cinemas, restaurants, grocery and vouchers | Partial entry and integration flows | Corresponding JS and CSS in the web root |
 | [Net worth](https://gentlesummer.com/#/accounts) | Seven account types, net balances, scheduled interest and EMI entries, repayments, due tickets and Payback fund. See the [screen guide](03-finance-net-worth-status.md). | `app.js` → `viewAccounts`, `processDues` and `finance.css` |
 | Money, subscriptions, assets, coupons and Plate | Finance previews. Full subscription rules remain incomplete. | `app.js` → `financeView`, `finance.css` and screen styles |
@@ -83,6 +84,7 @@ node build-public.mjs
 node verify-public.mjs
 node verify-mobile.mjs
 node verify-net-worth.mjs
+node verify-travel.mjs
 python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 ```
 
@@ -100,6 +102,7 @@ node build-public.mjs
 node verify-public.mjs
 node verify-mobile.mjs
 node verify-net-worth.mjs
+node verify-travel.mjs
 git worktree add --detach ../gentle-summer-release origin/gh-pages
 rsync -av --delete --exclude=.git --exclude=CNAME dist/ ../gentle-summer-release/
 git -C ../gentle-summer-release add -A
@@ -217,6 +220,7 @@ node build-public.mjs
 node verify-public.mjs
 node verify-mobile.mjs
 node verify-net-worth.mjs
+node verify-travel.mjs
 ```
 
 The integration checks simulate external responses and use isolated test data.

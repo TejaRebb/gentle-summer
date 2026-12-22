@@ -22,6 +22,7 @@ const leaflet = () => leafletP ??= new Promise((res, rej) => {
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(css);
   const s = document.createElement('script'); s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.onload = () => res(window.L); s.onerror = () => { leafletP = null; rej(); }; document.head.appendChild(s);
 });
+window.loadLeaflet = leaflet;
 const pin = (L, r) => L.divIcon({ className: '', html: `<div class="rs-pin ${r.status === 'wish' ? 'wish' : r.again || ''}"><b>${esc(grade(score(r)))}</b></div>`, iconSize: [30, 38], iconAnchor: [15, 36] });
 async function drawMap(el, list, onPick, single) {
   let L; try { L = await leaflet(); } catch { el.innerHTML = '<div class="rs-map-off">Map tiles need a connection. Your pins are safe.</div>'; return; }

@@ -1,1 +1,93 @@
-/* STUB pending 03-screens/travel-trip.md */
+/* One trip: plan, map, bookings, spend, pack, story and the finished read view */
+.tv {max-width:820px}
+.tv [hidden] {display:none}
+.tv .eyebrow a {color:inherit;text-decoration:none;display:inline-block;padding-block:8px}
+.tv small {color:var(--muted);font-size:13px}
+.tv button {touch-action:manipulation}
+.tv .lbl {min-height:44px;padding-inline:10px}
+#main .tv .tv-tabs {flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px}
+#main .tv .tv-tabs a {flex:none;min-height:40px;display:inline-flex;align-items:center;padding-inline:12px}
+.tv .tv-bar {margin:18px 0}
+#main .tv .btn {min-height:44px}
+
+.tv-day {padding:18px 0 8px;border-top:1px solid var(--line)}
+.tv-day>header {display:flex;align-items:center;gap:10px}
+#main .tv-day h2 {margin:0;font-size:24px;white-space:nowrap}
+.tv-day>header .lbl {margin-left:auto}
+.tv-day[aria-current] h2 {color:var(--accent)}
+.tv-list,.tv-book,.tv-pins,.tv-seen {list-style:none;margin:0;padding:0}
+.tv-list {min-height:44px}
+.tv-list:not(:has(.tv-item))::before {content:"Nothing planned yet.";display:block;padding:10px 0;color:var(--muted);font:italic 14px var(--serif)}
+.tv-item {display:flex;align-items:center;gap:6px;position:relative;border-bottom:1px solid var(--line);background:var(--bg)}
+.tv-day .tv-item:last-of-type {border-bottom:0}
+.tv-name {flex:1;min-width:0;min-height:48px;padding:9px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.tv-name b {font-weight:500}.tv-name:hover b {color:var(--accent)}
+.tv-name small {display:block}
+.tv-grip {flex:none;width:44px;height:44px;padding:10px;border:0;border-radius:8px;background:none;color:var(--muted);cursor:grab}
+.tv .tv-grip {touch-action:none}
+.tv-grip svg {display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.tv-grip:hover {background:var(--faint);color:var(--ink)}
+.tv-item.dragging {z-index:5;pointer-events:none;opacity:.92;border-radius:8px;box-shadow:0 8px 24px -10px rgba(0,0,0,.45);-webkit-user-select:none;user-select:none}
+body:has(.tv-item.dragging) {-webkit-user-select:none;user-select:none;cursor:grabbing}
+.tv-drop {height:3px;margin:2px 0;border-radius:3px;background:var(--accent)}
+.tv :is(button,a,summary):focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+
+#main form.tv-add {margin:18px 0 8px}
+#main form.tv-add label:first-child {flex:3}
+.tv-hit {display:block;width:100%;min-height:48px;padding:9px 12px;margin-bottom:6px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.tv-hit:hover {border-color:var(--accent)}
+.tv-hit b {font-weight:500}.tv-hit small {display:block}
+.tv-hits:not(:empty) {margin:8px 0 20px}
+
+.tv-book li,.tv-book button {display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.tv-book li {margin:8px 0;border-left:3px solid var(--blue);border-radius:0 8px 8px 0;background:var(--blue-soft)}
+.tv-book button {width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.tv-book button,.tv-read .tv-book li {min-height:44px;padding:9px 12px}
+.tv-book span {color:var(--blue);font:500 12px var(--mono)}
+.tv-book b {font-weight:500}
+.tv-book small {color:var(--ink)}
+
+.tv-map {height:clamp(240px,46vh,460px);isolation:isolate;margin:1rem 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+.tv-map .leaflet-popup-content {color:#1b1b1a}
+.tv-pins li {border-bottom:1px solid var(--line)}
+.tv-pins .tv-name,.tv-off {display:flex;align-items:center;gap:10px;width:100%}
+.tv-pins b {flex:1;font-weight:500;min-width:0}
+.tv-n {flex:none;display:grid;place-items:center;min-width:26px;height:26px;border-radius:13px;background:#973d2e;color:#fff;font:600 13px var(--sans)}
+.tv-off {min-height:48px}
+
+.tv-sum {display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:18px 0 8px}
+.tv-sum span {display:block;color:var(--muted);font:11px var(--mono);letter-spacing:.07em;text-transform:uppercase}
+.tv-sum b {display:block;font:400 clamp(22px,4vw,32px)/1.3 var(--serif);font-variant-numeric:tabular-nums}
+.tv-sum .over b {color:var(--red)}
+.tv-pack label {flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:48px;cursor:pointer;overflow-wrap:anywhere}
+.tv-pack:has(:checked) label span {color:var(--muted);text-decoration:line-through}
+.tv-text {white-space:pre-wrap}
+#main form.tv-story label:first-child {flex-basis:100%}
+#main form.tv-story textarea {display:block;margin-top:7px;font:15px/1.5 var(--sans);letter-spacing:0;text-transform:none}
+
+.tv-read {max-width:62ch}
+.tv-read .tv-facts {color:var(--muted);font:italic 17px var(--serif)}
+.tv-read section {margin-top:30px}
+#main .tv-read h2 {margin:0 0 8px;font-size:25px}
+.tv-read h2 small {display:block;font:12px var(--mono);margin-top:4px}
+.tv-read .tv-text {font:17px/1.65 var(--serif)}
+.tv-seen li {padding:6px 0}.tv-seen b {font-weight:500}.tv-seen small {display:block}
+
+.tv-sheet .tv-days {display:grid;gap:8px}
+.tv-sheet [hidden] {display:none!important}
+.book-modal.tv-sheet button.btn[type=button] {width:100%;padding:8px 14px;border:1px solid var(--line);color:var(--ink);text-align:left}
+.tv-sheet button:disabled {opacity:.45;cursor:default}
+@media (max-width:980px) {
+ #main .tv .tv-tabs {gap:4px}
+ #main .tv .tv-tabs a {padding-inline:9px}
+ #main form.tv-add {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #main form.tv-add label,#main form.tv-story label {grid-column:1/-1!important}
+ #main form.tv-add>.btn {grid-column:auto!important}
+ #main .tv-day h2,#main .tv-read h2 {font-size:20px}
+ .tv-name,.tv-pack label {font-size:15px}
+ .tv-read .tv-text {font-size:16px}
+ .tv-group h2 {font-size:20px!important}
+}
+@media (min-width:981px) {
+ #main :is(.tv,.tv-new) form[data-add] .pk-btn {height:43px;margin-top:7px;background:var(--surface);border-radius:var(--radius)}
+}

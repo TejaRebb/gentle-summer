@@ -99,6 +99,9 @@
     d.settings.currency = 'INR'; d.settings.inr = true;
     d.settings.ticket ??= 150;
     d.subs.forEach(s => { s.start ??= s.created || s.next; s.trialEnd ??= null; });
+    d.plans ??= [];
+    d.trips.forEach(t => { t.id ??= uid(); });
+    d.plans.forEach(p => { p.id ??= uid(); });
     d.txns ??= [];
     d.accounts ??= [];
     d.accounts.forEach(a => {
@@ -1144,7 +1147,7 @@ function bindRoute(){
  return location.hash.slice(2).split('/');
 }
 function addEntry(k,x,id){
- const [route,arg,sub]=bindRoute();
+ const [,arg]=bindRoute();
  if('amount' in x)x.amount=Number(x.amount);
  switch(k){
  case 'watch':
@@ -1155,7 +1158,6 @@ function addEntry(k,x,id){
    if(x.cover)item.poster=x.cover;
    db.watched.push({...item,watchedAt:Date.now(),count:1});
   }break;
- case 'trips':db.trips.push({...x,place:x.name});break;
  case 'grocery':db.grocery.items.push(x);break;
  case 'subs':{
   if(!x.due)return toast('Choose a renewal date.');
@@ -1191,7 +1193,6 @@ function addEntry(k,x,id){
   x.tab=arg||'bus';
   if(Array.isArray(db.apps))db.apps.push(x);
   else {db.apps??={bus:[],hotel:[]};const groups=db.apps[x.tab==='hotel'?'hotel':'bus']??=[];let g=groups.find(g=>g.g==='Saved');if(!g)groups.push(g={g:'Saved',apps:[]});g.apps.push(x)}break;
- case 'plans':(db.plans??=[]).push({...x,parent:arg,tab:tripTab(sub)});break;
  default:(db[k]??=[]).push(x);
  }
  const stored=save();
@@ -1930,12 +1931,13 @@ async function landPath() {
 // Pace both Nominatim consumers together, including country retries.
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 let queue=Promise.resolve(),nextGeo=0;
-function requestPlace(url){
+function requestPlace(url,wanted=()=>location.hash==='#/travel'){
  const run=queue.then(async()=>{
   await sleep(Math.max(0,nextGeo-Date.now()));
-  if(location.hash!=='#/travel')throw Error('Left travel');
+  if(!wanted())throw Error('Left travel');
   nextGeo=Date.now()+1100;
-  return window.fetch(url);
+  // A stalled request must not block every later search.
+  return window.fetch(url,{signal:AbortSignal.timeout(12000)});
  });
  queue=run.catch(()=>{});
  return run;
@@ -2000,47 +2002,39 @@ async function hydrateShapes() {
   }
 }
 
-// STUB 03. Compact world and destination views pending travel-home.md.
-async function hydrateWorld(all,frame){
- let changed=false;
+// Compact world and destination views. Trip screens live in trips.js.
+async function hydrateWorld(all,frame,draw){
  for(const q of new Set([homeQ(),...all.map(tripQ)])){
   if(!frame.isConnected||location.hash!=='#/travel')return;
   const known=geoCache()[q.trim().toLowerCase()];
-  if(await geocode(q)&&!known)changed=true;
+  // Redraw the frame alone, so a half-typed trip is never lost.
+  if(await geocode(q)&&!known&&frame.isConnected)draw();
   await sleep(1100);
  }
- if(changed&&frame.isConnected&&location.hash==='#/travel')viewTravel();
 }
 return function(){
- mount(travel);
- const frame=$('.wm-frame');if(!frame)return;
- const all=db.trips.map(t=>({...t,place:t.place||t.name})).filter(t=>!/^planned$/i.test(t.status));
- const home=homeGeo(),point=([lat,lon])=>prj([+lon,+lat]);
+ const planner=window.tripPlanner,[,arg,sub]=bindRoute(),trip=arg&&db.trips.find(x=>x.id===arg);
+ const ctx={main,db,uid,save,toast,undo,requestPlace,ring:boarding};
+ if(trip)return planner.open(ctx,trip,sub);
+ mount(()=>title('Travel','Elsewhere')+planner.home(ctx)+'<div class="wm-frame"></div>'+thread(db.trips));
+ planner.bindHome();
+ const frame=$('.wm-frame');
+ const all=db.trips.map(t=>({...t,place:t.place||t.name})).filter(t=>planner.phase(t)!=='upcoming');
+ const point=([lat,lon])=>prj([+lon,+lat]);
  const pin=(p,label)=>p?`<circle cx="${point(p).split(' ')[0]}" cy="${point(p).split(' ')[1]}" r="2" fill="#b45143"><title>${esc(label)}</title></circle>`:'';
- frame.innerHTML=`<svg viewBox="0 0 360 180" width="100%" role="img" aria-label="Trip map"><path class="wm-land" fill="currentColor" fill-opacity=".17"/>${pin(home,homeQ())}${all.map(t=>{
-  const p=tripGeo(t);
-  return (p&&home?`<path d="M${point(home)}L${point(p)}" stroke="#b45143" stroke-width=".6" fill="none"/>`:'')+pin(p,t.place);
- }).join('')}</svg>`;
- landPath().then(d=>$$('.wm-land').forEach(el=>el.setAttribute('d',d))).catch(()=>{});
- for(const el of $$('.sdc-shape')){
-  const coords=geoCache()[el.dataset.q.trim().toLowerCase()];
-  el.nextElementSibling.textContent=coords?coords.map(x=>Number(x).toFixed(2)).join(', '):'Locating…';
- }
- hydrateWorld(all,frame);hydrateShapes();
+ let land='';
+ const draw=()=>{
+  const home=homeGeo();
+  frame.innerHTML=`<svg viewBox="0 0 360 180" width="100%" role="img" aria-label="Trip map"><path class="wm-land" fill="currentColor" fill-opacity=".17"${land&&` d="${esc(land)}"`}/>${pin(home,homeQ())}${all.map(t=>{
+   const p=tripGeo(t);
+   return (p&&home?`<path d="M${point(home)}L${point(p)}" stroke="#b45143" stroke-width=".6" fill="none"/>`:'')+pin(p,t.place);
+  }).join('')}</svg>`;
+ };
+ draw();
+ landPath().then(d=>{land=d;draw()}).catch(()=>{if(!frame.querySelector('circle'))frame.hidden=true});
+ hydrateWorld(all,frame,()=>{frame.hidden=false;draw()});hydrateShapes();
 };
 })(requestPlace);
-function tripTab(tab){return tab==='itinerary'?'days':tab==='packing'?'pack':tab||'story'}
-function travel(){const [,arg,sub]=bindRoute();
-
- const trip=db.trips.find(x=>x.id===arg);
- if(!trip)return title('Wanderlog','Elsewhere')+form('trips',field('name','Destination')+field('country','Country')+field('due','Departure','date')+field('status','Status',['Planned','Ongoing','Past'])+field('budget','Budget ₹','number'))+
- '<div class="wm-frame"></div>'+thread(db.trips)+list(db.trips,x=>boarding(x)+`<svg class="sdc-shape" width="52" viewBox="0 0 100 100" data-q="${esc([x.place||x.name,x.country].filter(Boolean).join(', '))}"></svg><small></small>`+row((x.place||x.name)+' · '+x.status,link('travel/'+x.id,'Open')));
- const tab=tripTab(sub);
- return title('Wanderlog',trip.name,trip.status+' · '+money(trip.budget||0))+
- link('travel','All trips')+['story','days','spend','pack'].map(k=>link('travel/'+arg+'/'+k,k)).join('')+
- form('plans',field('name','Item')+(tab==='spend'?field('amount','Cost ₹','number'):''))+
- list((db.plans||[]).filter(x=>x.parent===arg&&tripTab(x.tab)===tab),x=>row(x.name,x.amount?money(x.amount):''));
-}
 const amount=field('amount','Amount ₹','number'),nameField=field('name','Name');
 const sum=items=>items.reduce((total,x)=>total+Number(x.amount),0);
 const cash=n=>money(n,Number.isInteger(n)?0:2);
@@ -2415,6 +2409,7 @@ page.onclick=e=>{
   }
   function render0() {
     window.closeMoneyBooks?.();
+    window.tripPlanner.leave();
     const [, view = 'today', a, b] = location.hash.split('/');
     $$('#nav a').forEach(x => x.classList.toggle('active', x.dataset.view === view));
     setMode(FIN_VIEWS.includes(view) ? 'finance' : 'life');
@@ -2583,8 +2578,9 @@ page.onclick=e=>{
     if($('#quickInput')?.value||$('#qDate')?.value||$('#qTime')?.value)return;
     if($('#accForm') && ($('#accForm').matches(':focus-within') || $('#accForm').elements.name.value ||
       $('#accForm').elements.balance.value || $('.acc-pay:not([hidden])')))return;
+    if($('.tv-sheet[open]')||$('.tv form [name=name]')?.value||$('form[data-add=trips] [name=name]')?.value)return;
     displayDay=next;
-    if(['#/today','#/money','#/money/savings','#/accounts'].includes(location.hash))render();
+    if(location.hash.startsWith('#/travel')||['#/today','#/money','#/money/savings','#/accounts'].includes(location.hash))render();
   };
   addEventListener('pageshow',resumeDay);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeDay()});

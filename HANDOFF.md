@@ -10,6 +10,10 @@ Paste this paragraph into the next chat and attach the next screen’s reference
 
 [Net worth](03-finance-net-worth-status.md) is screen 6 of 25. The account screen uses the same transaction helpers as Money. Keep interest as an expense and repayments as transfers. Preserve automatic processing on Finance renders, the existing App savings route and the compact mobile shell. When implementing This month, merge the shared finance styles and keep the private book controls. See the screen report for assumptions about Kept and payoff estimates.
 
+## Travel
+
+The trip planner covers dates, day plan, map, bookings, trip money and a readable past trip. Read [the travel report](03-travel-status.md) before editing `trips.js`. Agents should start with [AGENTS.md](AGENTS.md).
+
 ## Money and private wishlist
 
 - Preserve the ledger heading interaction and local screen lock in savings.js. The private screen is never a hash route. Lock on navigation, page hide and inactivity. Keep private values out of the public ledger, links, and toast messages.
@@ -21,7 +25,7 @@ Paste this paragraph into the next chat and attach the next screen’s reference
 
 - At 980px and below, mobile.css and mobile.js provide a dock, a More dialog using the existing navigation and a single-pane note editor. Check touch controls, date entry and safe areas when adding screens.
 - Keep phone headings in the 24–30px range and body text around 14px. The dock indicator follows the active route. Press ripples, page transitions and sheet entrances respect reduced motion. Drag the header down to dismiss More. The task filter row scrolls horizontally to reveal the active filter.
-- The public build generates sw.js using pwa/worker.js, the versioned list of 36 CSS and JS files, HTML, icons and manifest. Keep new assets in the build list. Close all app windows and reopen after an online update to activate a waiting worker. The local .NET server remains separate.
+- The public build generates sw.js using pwa/worker.js, the versioned list of 37 CSS and JS files, HTML, icons and manifest. Keep new assets in the build list. Close all app windows and reopen after an online update to activate a waiting worker. The local .NET server remains separate.
 - Keep marginalia.v1 compatible. Public saves write synchronously to localStorage and request persistence when supported. Clearing site data can erase entries. See README for backup and installation steps.
 - verify-mobile.mjs runs against dist with an isolated persistent Chromium profile. It tests touch feedback, reduced motion, sheet dismissal, a next-day offline restart, a second offline entry, failed writes, note editing and 21 routes at six widths from 320px to 768px. Set PHONE_PREVIEW to an existing folder to capture screenshots.
 
@@ -91,6 +95,7 @@ node build-public.mjs
 node verify-public.mjs
 node verify-mobile.mjs
 node verify-net-worth.mjs
+node verify-travel.mjs
 ```
 
 Run the other affected suites listed in README and add checks for the new screen. Inspect desktop and narrow layouts with fictional data. Update the route table, screen count, report, test commands and this checkpoint. The root .gitignore uses an allowlist. Add explicit exceptions for new reports and test scripts and review the staged diff.
