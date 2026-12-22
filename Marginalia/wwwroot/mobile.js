@@ -88,7 +88,7 @@
     const size=2*Math.hypot(Math.max(x,r.width-x),Math.max(y,r.height-y));
     const style=getComputedStyle(target);
     Object.assign(clip.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px',
-      borderRadius:style.borderRadius==='0px'?'12px':style.borderRadius,color:style.color});
+      color:style.color});
     Object.assign(wave.style,{left:x+'px',top:y+'px',width:size+'px',height:size+'px'});
     clip.append(wave);
     (target.closest('dialog')||document.body).append(clip);

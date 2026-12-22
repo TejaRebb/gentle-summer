@@ -33,12 +33,22 @@ const snap=async name=>{
     await page.screenshot({path:join(process.env.PHONE_PREVIEW,name+'.png'),fullPage:true})
   }
 }
+async function checkCorners(route){
+  const rounded=await page.evaluate(()=>Array.from(document.querySelectorAll('body *')).filter(el=>{
+    if(!el.getClientRects().length)return false
+    const style=getComputedStyle(el)
+    return ['TopLeft','TopRight','BottomLeft','BottomRight'].some(c=>parseFloat(style['border'+c+'Radius'])>0)
+  }).map(el=>el.id||el.getAttribute('class')||el.tagName))
+  assert.deepEqual(rounded,[],route+' should use square corners')
+}
 const tap=s=>page.locator(s).first().tap()
 try{
   await launch(16)
   await page.waitForFunction(()=>navigator.serviceWorker.controller)
   assert.equal(await page.evaluate(async()=> (await (await fetch('app.webmanifest')).json()).display),'standalone')
   await snap('today')
+  assert.equal(await page.locator('.db-sum').evaluate(el=>getComputedStyle(el).fontStyle),'italic')
+  assert.equal(await page.locator('.db-greet').evaluate(el=>getComputedStyle(el).fontFamily),await page.locator('.phone-top a').evaluate(el=>getComputedStyle(el).fontFamily))
   await tap('#phoneTheme')
   assert.equal(await page.getAttribute('#phoneTheme','aria-pressed'),'true')
   await tap('#phoneTheme')
@@ -69,6 +79,7 @@ try{
   console.log('Compact header, press feedback, active tab, task filter row, reduced motion and sheet dismissal passed.')
   await tap('#mobileDock button')
   await snap('menu')
+  await checkCorners('More')
   await tap('#mobileMenu a[data-view=money]')
   await page.waitForSelector('.txn-entry summary')
   const enter=async(name,amount)=>{
@@ -84,6 +95,8 @@ try{
   assert.equal(await page.innerText('.spending-item span'),'Travel')
   assert.equal(await page.isVisible('#txnForm'),false)
   await snap('money')
+  await checkCorners('Money')
+  assert.equal(await page.locator('.spending-bar i').count(),1)
   await tap('.txn-list button svg')
   assert.equal(await page.locator('.txn-list .row').count(),0)
   await tap('#toasts button')
@@ -132,7 +145,7 @@ try{
       await page.evaluate(hash=>location.hash=hash,hash)
       await page.waitForFunction(hash=>document.querySelector('.toc a.active[href="'+hash+'"]'),hash)
       await page.waitForTimeout(60)
-      if(width===390)await snap(hash.split('/')[1])
+      if(width===390){await snap(hash.split('/')[1]);await checkCorners(hash)}
       const bad=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)
       if(bad>1)wide.push([hash,width,bad])
       assert.equal(await page.locator('main > pre').count(),0,hash)

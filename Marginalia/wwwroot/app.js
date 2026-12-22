@@ -483,7 +483,7 @@ function viewTasks(filter='all',arg=''){
     <div id="taskList" class="page-lines">
       ${filter!=='done'?writeLine(matchMedia('(max-width:980px)').matches?'Add a task…':'Write a line… e.g. “Review PR fri 2pm !! @Justas ~30m #work”')+syntaxHint:''}
       ${list.length?groups.map(([name,rows])=>(name?chap('\u00a7',name,plural(rows.length,'line'),name==='Carried over'?'late':''):'')+rows.map(taskRow).join('')).join('')
-        : `<p class="blank"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="7" width="30" height="36" rx="5"/><rect x="17" y="4" width="14" height="7" rx="3" fill="var(--surface)"/><path d="m16 26 5 5 11-12" stroke="var(--accent)"/></svg>${search?'No tasks match your search.':filter==='done'?'Nothing struck through yet. The first tick is the hardest.':'All clear. Enjoy it; it won’t last.'}</p>`}
+        : `<p class="blank"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="7" width="30" height="36"/><rect x="17" y="4" width="14" height="7" fill="var(--surface)"/><path d="m16 26 5 5 11-12" stroke="var(--accent)"/></svg>${search?'No tasks match your search.':filter==='done'?'Nothing struck through yet. The first tick is the hardest.':'All clear. Enjoy it; it won’t last.'}</p>`}
     </div>
     ${filter==='done'&&list.length?'<p><button class="btn danger" id="clearDone">Clear completed</button></p>':''}
   </div>`;
@@ -2061,10 +2061,8 @@ function ledgerTrend(tx,month){
  const y=v=>hi===lo?29:52-46*(v-lo)/(hi-lo);
  const points=daily.map((v,i)=>240*i/(daily.length-1)+','+y(v)).join(' ');
  return `<svg class="ledger-trend" viewBox="0 0 240 58" preserveAspectRatio="none" role="img" aria-label="Running monthly total by day, from zero to ${cash(r2(daily.at(-1)))}">
-   <defs><linearGradient id="ledger-shade" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".22"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
-   <path d="M0 ${y(0)}H240" stroke="var(--line)" stroke-dasharray="4 4"/>
-   ${hi!==lo?`<polygon points="0,58 ${points} 240,58" fill="url(#ledger-shade)"/>`:''}
-   <polyline points="${points}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+   <path d="M0 ${y(0)}H240" stroke="var(--muted)" opacity=".55" stroke-dasharray="3 5"/>
+   <polyline points="${points}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="bevel" vector-effect="non-scaling-stroke"/>
  </svg>`;
 }
 
@@ -2076,12 +2074,11 @@ function spendingBreakdown(tx,spent){
  }
  const groups=[...totals].sort((a,b)=>b[1]-a[1]);
  if(groups.length>5)groups.push(['Remaining categories',groups.splice(4).reduce((s,g)=>s+g[1],0)]);
- const colors=['var(--accent)','#549994','#aa86cb','#dcac45','#78879b'];
- let pct=0;
- const stops=groups.map(([,n],i)=>colors[i]+' '+pct+'% '+(pct+=100*n/spent)+'%');
+ const colors=['var(--accent)','#e39a51','#758570','#567c91','#9e7c8e'];
+ const bars=groups.map(([,n],i)=>`<i style="--category:${colors[i]};flex:${100*n/spent}"></i>`).join('');
  return `<section class="money-card breakdown"><h2>Spending by category</h2>
-   <div class="spending-split"><div class="spending-ring" aria-hidden="true" style="background:conic-gradient(${stops.join(',')})"></div>
-   <div>${groups.map(([name,n],i)=>`<div class="spending-item"><i style="background:${colors[i]}"></i><span>${esc(name)}</span><b>${cash(r2(n))}</b></div>`).join('')}</div></div></section>`;
+   <div class="spending-bar" aria-hidden="true">${bars}</div>
+   ${groups.map(([name,n],i)=>`<div class="spending-item"><i style="--category:${colors[i]}"></i><span>${esc(name)}</span><b>${cash(r2(n))}</b></div>`).join('')}</section>`;
 }
 
 function ledger(){

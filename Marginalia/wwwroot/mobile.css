@@ -27,7 +27,7 @@
  #mobileDock [aria-current]{color:var(--accent)}
  #mobileDock [aria-current] svg{stroke-width:2}
 
- #mobileMenu{position:fixed;margin:auto auto 0;inset:0;width:min(100%,600px);max-width:100%;max-height:92vh;max-height:92dvh;padding:0;border:0;border-radius:22px 22px 0 0;background:var(--bg);color:var(--ink);overscroll-behavior:contain}
+ #mobileMenu{position:fixed;margin:auto auto 0;inset:0;width:min(100%,600px);max-width:100%;max-height:92vh;max-height:92dvh;padding:0;border:0;background:var(--bg);color:var(--ink);overscroll-behavior:contain}
  .menu-head{position:sticky;top:0;background:var(--bg);z-index:1;display:flex;align-items:center;justify-content:space-between;padding:6px var(--edge);border-bottom:1px solid var(--line)}
  .menu-head b{font:21px var(--serif)}
  .menu-head button{font:600 13px var(--sans);color:var(--accent)}
@@ -78,7 +78,7 @@
  #main form[data-add]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 10px;align-items:start}
  #main form[data-add] label{min-width:0;letter-spacing:.04em;font-size:10.5px}
  #main form[data-add] label:first-child,#main form[data-add]>.btn,#main form[data-add] label:last-of-type:nth-child(even){grid-column:1/-1}
- #main form[data-add] :is(input,select,.pk-btn){font-size:14px;min-height:42px;border-radius:10px}
+ #main form[data-add] :is(input,select,.pk-btn){font-size:14px;min-height:42px;}
  #main form[data-add] .pk-btn{margin-top:7px;background:var(--surface)}
  #main form[data-add] .btn{font-size:13px;min-height:42px}
  #main form[data-add] .pk-native{min-height:0}
@@ -104,7 +104,7 @@
  #main .tabs{gap:5px}
 }
 .notes-back,.phone-add{display:none}
-.month-switch b{text-align:center;min-width:72px;font:500 13px var(--sans)}
+.month-switch b{text-align:center;min-width:74px;font:500 16px var(--serif)}
 .envelope-panel summary{cursor:pointer;font:18px var(--serif);padding:12px 0}
 @media(max-width:980px){
  #main .notes-v2 .notes-layout{display:grid;grid-template-columns:minmax(0,1fr);overflow:visible;gap:0}
@@ -133,7 +133,7 @@
  #main .daybook .index{gap:5px 13px}
  #main .daybook .index a{min-height:34px}
  #main .daybook .write{grid-template-columns:var(--col) minmax(0,1fr) 40px;gap:4px 0}
- #main .daybook .write .phone-add{display:grid;place-items:center;grid-area:1/3;width:38px;height:38px;border:0;border-radius:50%;color:var(--accent);background:var(--accent-soft);font:24px/1 var(--sans);cursor:pointer}
+ #main .daybook .write .phone-add{display:grid;place-items:center;grid-area:1/3;width:38px;height:38px;border:0;color:var(--accent);background:var(--accent-soft);font:24px/1 var(--sans);cursor:pointer}
  #main .daybook .write .w-when{grid-area:2/1/3/-1;flex-wrap:wrap;padding-bottom:0}
  #main .daybook #quickInput{min-width:0;border-bottom:1px solid var(--line);max-width:calc(100% - 12px)}
  #main .daybook #quickInput:focus{border-color:var(--accent)}
@@ -151,7 +151,7 @@
 /* Phone type scale, shared controls and navigation feedback */
 .section-icon{display:none}
 .touch-wave{position:fixed;pointer-events:none;z-index:9999;overflow:hidden;contain:strict}
-.touch-wave i{position:absolute;translate:-50% -50%;border-radius:50%;background:currentColor}
+.touch-wave i{position:absolute;translate:-50% -50%;background:currentColor}
 @media(max-width:980px){
  body{font:14px/1.45 var(--sans)}
  #progress{display:none}
@@ -172,18 +172,18 @@
  #main .btn,#main form[data-add] :is(input,.pk-btn),#main .book-title{touch-action:manipulation}
  button,a[href],summary,.check{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
  :is(button,a[href],summary):active{filter:brightness(.9)}
- #mobileDock{isolation:isolate;box-shadow:0 -3px 16px #1a191405}
- #mobileDock::before{content:"";position:absolute;z-index:-1;inset-inline-start:calc(env(safe-area-inset-left) + (100% - env(safe-area-inset-left) - env(safe-area-inset-right)) * (var(--tab,0) + .5) / 5);top:7px;transform:translateX(-50%);width:clamp(48px,14vw,64px);height:29px;background:var(--accent-soft);border-radius:24px}
+ #mobileDock{isolation:isolate}
+ #mobileDock::before{content:"";position:absolute;z-index:-1;inset-inline-start:calc(env(safe-area-inset-left) + (100% - env(safe-area-inset-left) - env(safe-area-inset-right)) * (var(--tab,0) + .5) / 5);top:0;transform:translateX(-50%);width:clamp(40px,12vw,60px);height:3px;background:var(--accent);}
  #mobileDock>*{padding:0;gap:8px}
  #mobileDock [aria-current]{font-weight:650}
  #mobileDock>*:active{background:transparent}
- #mobileMenu{scrollbar-width:none;max-height:90dvh;box-shadow:0 -10px 36px #0001}
+ #mobileMenu{scrollbar-width:none;max-height:90dvh}
  #mobileMenu .menu-head{touch-action:none;user-select:none;padding:10px var(--edge) 2px}
- #mobileMenu .menu-head::before{content:"";position:absolute;top:8px;left:calc(50% - 18px);height:4px;width:36px;border-radius:4px;background:var(--line)}
+ #mobileMenu .menu-head::before{content:"";position:absolute;top:8px;left:calc(50% - 18px);height:4px;width:36px;background:var(--line)}
  #mobileMenu nav.toc{padding-top:0}
  #mobileMenu .section-icon{display:block;width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.7}
  #mobileMenu nav.toc ol{gap:0 6px}
- #mobileMenu nav.toc ol a{padding:5px 8px;gap:9px;border-radius:10px;color:var(--ink)}
+ #mobileMenu nav.toc ol a{padding:5px 8px;gap:9px;color:var(--ink)}
  #mobileMenu nav.toc ol a.active{color:var(--accent)}
  #mobileMenu nav.toc ol a:not(.active) svg{color:var(--muted)}
  #mobileMenu #nav:before,#mobileMenu #finNav:before{font-size:10px;color:var(--accent);padding:14px 8px 4px}
@@ -194,7 +194,7 @@
  dialog h2{font-size:22px}
  dialog td{font-size:12px}
  #installHelp{font-size:14px}
- #toasts .toast{padding:12px 15px;font-size:13px;border-radius:14px}
+ #toasts .toast{padding:12px 15px;font-size:13px;}
  #toasts .tt{font-size:10px}
  #toasts .task-added{display:flex;gap:10px;align-items:center;pointer-events:none}
  #toasts .task-added:has(~ .toast){display:none}
@@ -229,7 +229,7 @@
  #main .daybook .write .ln-time{font:10px var(--mono);letter-spacing:.08em}
  #main .daybook .write #quickInput{font-size:14px;line-height:1.3;padding-block:9px}
  #main .daybook .write .w-when{grid-column:1/-1;gap:7px}
- #main .daybook .write .w-f{border-radius:24px;border:1px solid var(--line);height:auto;min-height:36px;max-width:47%;padding:0 12px;background:var(--surface)}
+ #main .daybook .write .w-f{border:1px solid var(--line);height:auto;min-height:36px;max-width:47%;padding:0 12px;background:var(--surface)}
  #main .daybook .write .w-f .pk-btn{min-height:36px;gap:7px;flex-direction:row-reverse;min-width:0;font-size:12px}
  #main .daybook .write .w-f .pk-btn .dd-v{font:12px var(--entry-font,var(--sans))}
  #main .daybook .write .w-f .pk-btn:not(.is-ph){color:var(--accent)}
@@ -249,7 +249,7 @@
  #main .day-quote blockquote{font-size:15px}
  #main .day-quote span{font-size:11px;margin-top:6px}
  #main .daybook .ledger-head{display:flex;flex-direction:column;align-items:stretch;gap:12px;border:0;padding:0}
- #main .daybook #taskSearch,#main #noteSearch,#main #apSearch,#main #watchedInput{width:100%;font:14px var(--sans);height:42px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:9px 12px}
+ #main .daybook #taskSearch,#main #noteSearch,#main #apSearch,#main #watchedInput{width:100%;font:14px var(--sans);height:42px;border:1px solid var(--line);background:var(--surface);padding:9px 12px}
  #main .daybook #taskSearch:focus,#main #noteSearch:focus{border-color:var(--accent)}
  #main .daybook .index,#main .tabs:not(.month-switch){margin:8px 0 0;display:flex;align-items:center;gap:14px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;overscroll-behavior-inline:contain}
  #main .daybook .index{border-bottom:1px solid var(--line);justify-content:space-between;gap:10px;font-size:12.5px}
@@ -318,7 +318,7 @@
  #main .txn-list .row b{font:500 14px/1.35 var(--sans)}
  #main .txn-list .row small{font-size:11px;margin-top:3px}
  #main .txn-list .muted{font-size:13px;margin:8px 0}
- #main .meter{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:14px;border-radius:16px}
+ #main .meter{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:14px;}
  #main .meter-dial{width:100%;max-width:210px}
  #main .odo-n{font-size:clamp(24px,7vw,36px)}
  #main .odo-l{letter-spacing:.06em;font-size:10px}
@@ -390,35 +390,42 @@
 
 /* Shared reading scale and app bar */
 :root{
- --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+ --radius:0;
  --panel-line:color-mix(in srgb,var(--line) 72%,transparent);
 }
-:root[data-theme=dark]{
- --bg:#18191b;--surface:#222326;--faint:#292a2d;--line:#393a3d;
- --ink:#f2f0ec;--muted:#b5b4b2;--accent:#ffa26b;--accent-soft:#422e25;
- --green:#59d6a2;--red:#ff8976;
+/* A single geometry rule covers the older screen styles, inline chips and popovers. */
+*,*::before,*::after{border-radius:0!important}
+svg rect[rx]{rx:0;ry:0}
+#main :is(.ticket,.wcard,.task.open,.editor.writing,.note-item.on,.cover:hover,.wf-poster),
+body :is(.pk-pop,.hk-panel,.wfind,.toast){box-shadow:none}
+#main .notes-v2 .note-item.on{border-inline-start:3px solid var(--accent)}
+body :is(.pk-pop,.hk-panel,.wfind){border-color:var(--muted)}
+body .toast{border:1px solid var(--line)}
+:is(.section-icon,.day-icon,#mobileDock svg,.phone-top svg,.txn-list svg,.flow-rows svg){
+ stroke-linejoin:miter;stroke-linecap:butt
 }
+:where(a,button,summary,input,select,textarea):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .day-in-month{display:none}
 #phoneTheme g,[data-theme=dark] #phoneTheme svg>path{display:none}
 [data-theme=dark] #phoneTheme g{display:inline}
-#main #taskList .blank{background:var(--surface);padding:30px 14px;text-align:center;border:1px solid var(--panel-line);border-radius:16px;font:13px/1.5 var(--sans)}
+#main #taskList .blank{padding:30px 14px;text-align:center;border:0;font:italic 14px/1.5 var(--serif)}
 #taskList .blank svg{display:block;margin:0 auto 12px;width:42px;stroke:var(--muted);stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
-#main .daybook .write{background:var(--surface);border:1px solid var(--line);border-radius:15px;padding:8px 12px}
-#main .daybook .write:focus-within{border-color:var(--accent)}
+#main .daybook .write{background:var(--surface);border:0;border-left:3px solid var(--accent);padding:8px 12px}
+#main .daybook .write:focus-within{outline:1px solid var(--accent);outline-offset:-1px}
 #main .daybook .write label[for]{cursor:text}
-#main .daybook .write .w-f{border:0;border-radius:9px;background:var(--faint)}
+#main .daybook .write .w-f{border:0;background:var(--faint)}
 #main .daybook .write .w-f:focus-within{outline:1px solid var(--accent)}
 #main .daybook .write .w-f .pk-btn{background:transparent}
-#main .daybook .write .phone-add{background:var(--accent);color:var(--bg);border-radius:11px;font-weight:400}
+#main .daybook .write .phone-add{background:var(--accent);color:var(--bg);font-weight:400}
 #main .daybook .write .ln-time{color:var(--accent)}
 #main .daybook .write #quickInput{min-width:0}
-#main .daybook .db-sum,#main header.page .lede{font:13px/1.5 var(--sans);color:var(--muted)}
-#main .daybook .db-tally{font-family:var(--sans);font-variant-numeric:tabular-nums}
-#main .daybook .db-tally::after{content:"";display:block;margin-top:7px;width:100%;min-width:48px;height:3px;background:linear-gradient(to right,var(--accent) var(--done),var(--line) var(--done));border-radius:4px}
-#main .daybook .db-tally em{font:11px/1.2 var(--sans);letter-spacing:0;text-transform:capitalize}
+#main .daybook .db-sum,#main header.page .lede{font-size:13px;color:var(--muted)}
+#main .daybook .db-tally{font-variant-numeric:tabular-nums}
+#main .daybook .db-tally::after{content:"";display:block;margin-top:7px;width:100%;min-width:48px;height:3px;background:linear-gradient(to right,var(--accent) var(--done),var(--line) var(--done));}
+#main .daybook .db-tally em{font-size:10px}
 #main .daybook .ledger-head .eyebrow{display:none}
 #main .daybook .ledger-head .db-greet{margin-top:0}
-#main .daybook #taskSearch{border:1px solid var(--panel-line);background:var(--surface);padding:0 12px;border-radius:11px;height:42px;font:13px var(--sans)}
+#main .daybook #taskSearch{border:1px solid var(--panel-line);background:var(--surface);padding:0 12px;height:42px;font:13px var(--sans)}
 #main .daybook #taskSearch:focus{border-color:var(--accent)}
 @media(min-width:981px){
  .shell>nav.toc .section-icon{display:block;width:17px;height:17px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
@@ -426,7 +433,6 @@
  .shell>nav.toc .brand{display:flex;align-items:center;gap:7px;font:24px/1.35 var(--serif);letter-spacing:-.03em}
  .shell>nav.toc .brand svg{width:28px;flex:none}
  .shell>nav.toc .sub{margin-bottom:6px}
- .shell>nav.toc ol a{border-radius:9px}
  #main .daybook .write{grid-template-columns:44px minmax(0,1fr) auto 38px;gap:10px}
  #main .daybook .write .phone-add{display:grid;place-items:center;width:38px;height:38px;cursor:pointer;border:none;font-size:22px}
  #main .daybook .write .w-when{gap:8px}
@@ -442,30 +448,27 @@
  .phone-top button svg{vertical-align:middle}
  .phone-top button:last-child,.phone-top button:has(+[hidden]){margin-right:-10px}
  .phone-top small{font:10px var(--sans)}
- #mobileDock{background:var(--surface);border-color:var(--panel-line)}
+ #mobileDock{background:var(--bg);border-color:var(--line)}
  #mobileDock>*{font-size:11px;gap:6px}
  #main h1,#main header.page h1,#main .daybook .db-greet{font:clamp(21px,5.55vw,24px)/1.18 var(--serif);letter-spacing:-.025em;margin:4px 0}
  #main h2{font-size:18px}
  #main h3{font-size:16px}
  #main .daybook,#main header.page{padding-top:16px}
- #main .daybook .db-sum,#main header.page .lede{font-size:12.5px}
- #main .daybook .db-meta .eyebrow,#main .eyebrow{font:500 11.5px/1.4 var(--sans);letter-spacing:.02em;text-transform:none}
- #main .daybook .db-tally b{font-size:17px;font-weight:500}
+ #main .daybook .db-tally b{font-size:18px}
  #main .daybook .db-tally span{font-size:12px}
  #main .daybook .dayline{margin:16px 4px 0}
  #main .dl-past{border-color:var(--accent-soft)}
  #main .dl-now{left:clamp(10px,var(--now),calc(100% - 10px))}
- #main .dl-h{font:11px var(--sans)}
- #main .daybook .write .ln-time{font:600 11px var(--sans);letter-spacing:0;text-transform:capitalize}
+ #main .dl-h{font-size:10px}
  #main .daybook .write .phone-add{width:40px;height:40px;position:relative}
  #main .daybook .write .phone-add:after{content:"";position:absolute;inset:-2px}
- #main .daybook .write .w-f{padding-inline:10px;min-height:40px}
+ #main .daybook .write .w-f{min-height:40px}
  #main .daybook .write .w-f .pk-btn{min-height:40px}
  #main .daybook .write .w-f .pk-btn .dd-v{overflow:hidden;text-overflow:ellipsis}
- #main #todayTasks .chap h2{font:600 15px/1.4 var(--sans);letter-spacing:0}
- #main #todayTasks .chap em{font:12px var(--sans)}
- #main #todayTasks .summer-hills{--bg:var(--surface)}
- #main #todayTasks .blank{background:var(--surface);border:1px solid var(--panel-line);border-radius:16px;padding:14px}
+ #main #todayTasks .chap h2{font-size:18px}
+ #main #todayTasks .chap em{font-size:12px}
+ #main #todayTasks .summer-hills{--bg:var(--faint)}
+ #main #todayTasks .blank{padding:14px;background:var(--faint)}
  #main #todayTasks .blank p,#main #todayTasks .day-plan{font-size:12.5px}
  #main .day-quote{margin:20px auto 4px}
  #main .day-quote blockquote{font-size:14px}
@@ -474,19 +477,19 @@
  #main :is(#taskSearch,#noteSearch)::placeholder{color:var(--muted)}
  #main .daybook .index+#taskList{margin-top:12px}
  #main .daybook .index a.on{border-width:2px}
- #main #todayTasks .t-text,#main #taskList .t-text{font:13.5px/1.45 var(--sans)}
+ #main #todayTasks .t-text,#main #taskList .t-text{font-size:13.5px}
  #main .fin header.page h1{font-size:clamp(21px,5.55vw,24px)}
  #main .fin header.page .lede{font-size:12.5px}
- #main .fin h3{font:600 15px/1.4 var(--sans);letter-spacing:0;margin:18px 0 10px}
- #main .fin :is(.card,#accForm,.acc),#main .notes-v2 .note-list .empty{border-radius:16px;border:1px solid var(--panel-line);background:var(--surface)}
+ #main .fin h3{font-size:18px;margin:18px 0 10px}
+ #main .fin :is(.card,#accForm,.acc),#main .notes-v2 .note-list .empty{border:0;border-top:2px solid var(--ink);background:var(--surface)}
  #main .notes-v2 .note-list .empty{margin-top:12px}
- #main .notes-v2 #newNote,#main #accForm .btn{background:var(--accent);color:var(--bg);border:0;border-radius:11px}
- #main #accForm label:not(.f-check),#main .fin .odo-l{font:500 12px/1.4 var(--sans);letter-spacing:0;text-transform:none}
- #main #accForm :is(.pk-btn,input:not([type=checkbox])){background:var(--bg);border-radius:10px}
- #main #accHint{font:12px/1.5 var(--sans)}
+ #main .notes-v2 #newNote,#main #accForm .btn{background:var(--accent);color:var(--bg);border:0;}
+ #main #accForm label:not(.f-check),#main .fin .odo-l{font-size:10px}
+ #main #accForm :is(.pk-btn,input:not([type=checkbox])){background:var(--bg);}
+ #main #accHint{font-size:13px}
  #main #accHint:empty{display:none}
- #main .fin .nw-n{font:600 23px/1.2 var(--sans);font-variant-numeric:tabular-nums}
- #main .fin .asset-figs b,#main .fin .acc-bal{font-family:var(--sans);font-variant-numeric:tabular-nums}
+ #main .fin .nw-n{font-size:23px;font-variant-numeric:tabular-nums}
+ #main .fin .asset-figs b,#main .fin .acc-bal{font-variant-numeric:tabular-nums}
 }
 @media(max-width:760px){
  .day-in-month{display:inline}
@@ -497,7 +500,7 @@
  #main .daybook .write .w-when{flex-wrap:nowrap;gap:6px}
  #main .daybook .write .w-f{min-width:0;max-width:none}
  #main .daybook .write .w-clr{flex:none}
- #main #todayTasks .summer-hills{width:min(76%,230px)}
+ #main #todayTasks .summer-hills{width:min(90%,275px)}
 }
 @media(max-width:360px){
  .phone-top a{font-size:20px}
@@ -514,16 +517,18 @@
 .money-toolbar{margin-bottom:9px}
 .money-page a{text-decoration:none;color:inherit}
 #main .money-page .month-switch{gap:0;margin:0}
-#main .month-switch a{display:grid;place-items:center;height:44px;width:44px;font:24px/1 var(--sans);border-radius:12px}
-.money-card,.txn-entry{border:1px solid var(--panel-line);border-radius:16px;background:var(--surface);padding:var(--inset)}
-#main .money-card h2{font:600 14px/1.4 var(--sans);letter-spacing:0;margin:0 0 10px}
+#main .month-switch a{display:grid;place-items:center;height:44px;width:44px;font:24px/1 var(--sans);}
+.money-card{border-top:1px solid var(--line);padding:var(--space) 0 0}
+.money-card.flow{background:var(--faint);border-top:2px solid var(--accent);padding:var(--inset)}
+#main .money-card h2{font:500 18px/1.3 var(--serif);letter-spacing:-.02em;margin:0 0 10px}
 .flow-top{padding-bottom:14px;border-bottom:1px solid var(--panel-line);gap:16px}
-.flow-top span,.kept,.txn-list .muted{font-size:12px;color:var(--muted)}
-.flow-top strong{display:block;margin-top:4px;font-size:23px;line-height:1.2;font-weight:600;letter-spacing:-.035em}
+.flow-top span{font:10px var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+.kept,.txn-list .muted{font-size:12px;color:var(--muted)}
+.flow-top strong{display:block;margin-top:4px;font:500 26px/1.2 var(--serif);letter-spacing:-.03em}
 .ledger-trend{width:46%;min-width:24%;height:54px;color:var(--accent)}
 .flow-rows{padding-top:9px}
 .flow-rows>div{min-height:32px}
-.flow-rows i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--green-soft)}
+.flow-rows i{display:grid;place-items:center;width:20px;height:20px;background:var(--green-soft)}
 .flow-rows i svg,.txn-list .lbl svg{width:15px;height:15px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .flow-rows .expense svg{rotate:180deg}
 .more-transactions summary{display:grid;place-items:center;min-height:44px;color:var(--accent);border-top:1px solid var(--panel-line)}
@@ -531,40 +536,40 @@
 .flow-rows b,.flow-rows i,.txn-value.income b{color:var(--green)}
 .flow-rows .expense :is(i,b),.txn-value.expense b{color:var(--red)}
 .flow-rows .expense i{background:var(--red-soft)}
-.money-page :is(b,summary){font-weight:550}
+.money-page :is(b,summary){font-weight:500}
 .money-page :is(.flow-rows,.kept,.spending-item) b,.envelope-panel summary span{margin-left:auto;text-align:right}
 .kept{margin:6px 0 0;padding:10px 0 0 28px;border-top:1px solid var(--panel-line)}
 .money-page .reset-month{display:block;padding-top:12px;color:var(--accent)}
 .money-grid,.money-grid>div{display:grid;gap:var(--space);align-content:start;grid-template-columns:minmax(0,1fr)}
 .money-page summary{cursor:pointer;list-style:none}
 .money-page summary::-webkit-details-marker{display:none}
-.txn-entry{padding:0;border:none}
-.txn-entry summary{border-radius:13px;background:var(--accent);color:var(--bg);min-height:46px;justify-content:center;font-size:13.5px}
+.txn-entry{background:var(--surface)}
+.txn-entry summary{background:var(--accent);color:var(--bg);min-height:46px;justify-content:center;font:500 13px var(--sans)}
 .txn-entry summary:before{content:"+";font:20px/1 var(--sans)}
 .txn-entry[open] summary{background:var(--accent-soft);color:var(--accent)}
 .txn-entry[open] summary:before{content:"−"}
 #main .money-page #txnForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;padding:14px;background:transparent;margin:0}
-#main .money-page form[data-add] label{font:500 12px/1.4 var(--sans);text-transform:none;letter-spacing:0;min-width:0}
+#main .money-page form[data-add] label{font:10px/1.4 var(--mono);text-transform:uppercase;letter-spacing:.06em;min-width:0}
 #main .money-page form[data-add] :is(input:not(.pk-native),select,.pk-btn){font-size:14px;min-height:44px;background-color:var(--bg)}
 #main .money-page #txnForm :is(label:first-child,label:has([name=due]),#cinemaChoice,.btn){grid-column:1/-1}
-#main .money-page #txnForm .btn{min-height:44px;border-radius:11px}
-#main .money-page .txn-list{margin:0;padding-bottom:6px}
+#main .money-page #txnForm .btn{min-height:44px;}
+#main .money-page .txn-list{border-top:0;margin:0;padding:6px 0 0}
 #main .money-page .txn-list .muted{margin:0 0 12px}
 #main .money-page .txn-list .row{display:grid;grid-template-columns:minmax(0,1fr) fit-content(38%) auto;gap:6px;padding:8px 0;border:0;border-top:1px solid var(--panel-line)}
 #main .money-page .txn-list .row span{min-width:0;max-width:none}
-#main .money-page .txn-list .row b{font:550 13px/1.45 var(--sans)}
+#main .money-page .txn-list .row b{font:500 13px/1.45 var(--sans)}
 #main .money-page .txn-list .row small{font:11.5px/1.4 var(--sans);margin:1px 0 0}
 #main .money-page .txn-list .lbl{font:11px var(--sans);letter-spacing:0;text-transform:none;padding:0;display:grid;place-items:center;width:44px;min-height:44px;color:var(--muted)}
 #main .money-page .txn-list .lbl:hover{color:var(--red)}
-.spending-split{display:grid;grid-template-columns:26% minmax(0,1fr);align-items:center;gap:5%;padding:4px 0}
-.spending-ring{aspect-ratio:1;border-radius:50%;mask:radial-gradient(circle,transparent 50%,black 52%)}
-.spending-item{font-size:12px;min-height:26px}
-.spending-item i{width:8px;height:8px;flex:none;border-radius:50%}
+.spending-item{font-size:12.5px;min-height:30px}
+.spending-item i{width:9px;height:9px;flex:none;background:var(--category)}
+.spending-bar{display:flex;gap:2px;height:8px;margin:14px 0 10px}
+.spending-bar i{background:var(--category)}
 #main .money-page .envelope-panel,#main .money-page .money-links{padding-block:0}
-#main .money-page .envelope-panel summary,.money-page .money-links a{min-height:52px;padding:0;border:0;margin:0;font:550 13px var(--sans)}
+#main .money-page .envelope-panel summary,.money-page .money-links a{min-height:52px;padding:0;border:0;margin:0;font:500 17px var(--serif)}
 #main .money-page .envelope-panel summary span,.money-page .money-links span{color:var(--muted);font:12px var(--sans)}
-.envelope-panel summary:after{content:"›";color:var(--muted);font-size:18px;rotate:90deg}
-.envelope-panel[open] summary:after{rotate:-90deg}
+.envelope-panel summary:after{content:"";flex:none;width:7px;height:7px;margin:0 4px 4px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;rotate:45deg}
+.envelope-panel[open] summary:after{rotate:225deg;margin-block:4px 0}
 #main .money-page .money-links a+a{border-top:1px solid var(--panel-line)}
 .money-page a:hover,.money-page summary:hover{filter:brightness(.93)}
 @media(min-width:740px){
@@ -580,11 +585,41 @@
  #main .money-page header.page{padding-top:44px}
  .money-toolbar{margin-bottom:20px}
  .flow-top strong{font-size:28px}
- #main .money-page .month-switch b{font-size:15px}
+ #main .money-page .month-switch b{font-size:18px}
 }
 
 @supports (-webkit-touch-callout:none){
  @media(max-width:980px){
   #main .daybook .write #quickInput:focus,#main .daybook #taskSearch:focus,#main .money-page form[data-add] input:focus,#main #accForm input:focus{font-size:16px}
  }
+}
+
+/* The masthead rule echoes the sun, the fields and the ink of the daybook. */
+.phone-top,.shell>nav.toc .brand{
+ --horizon:linear-gradient(to right,var(--accent) 0 32px,#e39a51 32px 53px,#758570 53px 66px,var(--line) 66px);
+ background-image:var(--horizon);background-repeat:no-repeat;background-size:100% 2px;background-position:left bottom;
+ border-bottom:0
+}
+@media(min-width:981px){
+ .shell>nav.toc .brand{padding-bottom:10px;margin-bottom:8px}
+ .shell>nav.toc ol a.active{background:var(--faint);box-shadow:inset 3px 0 var(--accent)}
+}
+@media(max-width:980px){
+ .phone-top{background-position:max(var(--edge),env(safe-area-inset-left)) bottom;background-size:calc(100% - var(--edge) * 2) 2px}
+ #main .daybook .db-head:not(.ledger-head){border-bottom:none;padding-bottom:4px}
+ #main .daybook .db-meta .eyebrow{color:var(--accent)}
+ #main .daybook .write .w-f{background:transparent;padding:0 6px}
+ #main .daybook .write .w-when{gap:10px}
+ #main .daybook .write .w-f+.w-f{border-left:1px solid var(--line);padding-left:14px}
+ #main .daybook .write .w-f :is(.dp-i,.tp-i){color:var(--accent);width:13px;height:13px}
+ #main .daybook .write .w-f .tp-i::after{left:5px;top:2px}
+ #main .daybook .write .w-f .dp-i{border-top-width:3px}
+ #main .daybook .write .w-f .dp-i::before{content:"";display:block;width:3px;height:3px;margin:2px;background:currentColor}
+ #main .daybook .index a sup{font-size:10px}
+ #main .daybook #taskSearch{border:0;border-bottom:1px solid var(--line)}
+ #main .daybook #taskSearch:focus{border-color:var(--accent)}
+}
+@media(max-width:360px){
+ #main .daybook .write .w-when{gap:5px}
+ #main .daybook .write .w-f+.w-f{padding-left:8px}
 }
