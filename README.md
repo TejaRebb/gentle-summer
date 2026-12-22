@@ -6,16 +6,19 @@ A personal notebook for tasks, notes, travel, watchlists and finances. The brows
 
 **[Continue in a new chat](HANDOFF.md)** for the latest checkpoint, a ready-to-paste prompt, screen dependencies, open decisions and verification steps.
 
+**v1.0.1** ships the [illustrated Money dashboard](https://gentlesummer.com/#/money), compact transaction editor, monthly budgets and discount tracking. See [Money and savings](#money-and-savings) for usage and the [release checkpoint](HANDOFF.md#money-release-v101) for the source and Pages commits. Continue development on `preview/mobile-refinement`.
+
 The application is called **gentle summer**. The solution, .NET namespace and local storage keys still use Marginalia. Keep those names stable so existing installations find their data.
 
 | If you want to… | Start here |
 | --- | --- |
-| Continue development | Branch from `main` and run the .NET project below. Commit source files only. |
+| Continue development | For the mobile UI, branch from `preview/mobile-refinement` and run the .NET project below. Commit source files only. |
 | Try the public client | [Open gentle summer](https://gentlesummer.com/). Its data stays in the current browser profile on that origin. |
 | Record money actually set aside | [Money → Real savings](https://gentlesummer.com/#/money/reserve) |
 | Track app benefits | Open Finance → App savings. The original `#/referrals` URL remains valid. |
 | Back up an installation | Housekeeping → Export JSON. Keep this file outside the repository. |
-| Reproduce a release | Run `node build-public.mjs` from the root and test `dist` before publishing. |
+| Check the installed version | Open More on mobile or look under the wordmark in the desktop sidebar. |
+| Build the next release | Fetch `origin/gh-pages`, run `node build-public.mjs --release` and test `dist` before publishing. |
 
 Use `https://gentlesummer.com` consistently. The old GitHub Pages address, localhost and the custom domain each have separate browser storage. Switching addresses does not transfer any entries. Keep a JSON backup before moving data or clearing browser storage.
 
@@ -36,7 +39,9 @@ The first six screens in the planned 25-screen reconstruction are Today, Tasks, 
 | Watched | Partial catalogue experience | `app.js` and related styles |
 | Cinemas, restaurants, grocery and vouchers | Partial entry and integration flows | Corresponding JS and CSS in the web root |
 | [Net worth](https://gentlesummer.com/#/accounts) | Seven account types, net balances, scheduled interest and EMI entries, repayments, due tickets and Payback fund. See the [screen guide](03-finance-net-worth-status.md). | `app.js` → `viewAccounts`, `processDues` and `finance.css` |
-| Money, subscriptions, assets, coupons and Plate | Finance previews. Full subscription rules remain incomplete. | `app.js` → `financeView`, `finance.css` and screen styles |
+| [Money](https://gentlesummer.com/#/money), `#/money/YYYY-MM` | Illustrated daily balance, expenses, income, transfers, discounts, filters and monthly budgets | `money.js`, `money.css` and the account helpers in `app.js` |
+| `#/money/reserve` | Real savings, recorded manually | `savings.js`, `finance.css` |
+| Subscriptions, assets, coupons and Plate | Finance previews. Full subscription rules remain incomplete. | `app.js` → `financeView`, `finance.css` and screen styles |
 | `#/vault` | Locked placeholder. Never store credentials or card data here. | `vault.js` |
 
 ### Architecture and data flow
@@ -83,6 +88,7 @@ Run from the repository root with a modern Node.js installation, Python 3 and th
 node build-public.mjs
 node verify-public.mjs
 node verify-mobile.mjs
+node verify-money.mjs
 node verify-net-worth.mjs
 node verify-travel.mjs
 python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
@@ -90,17 +96,22 @@ python3 -m http.server 8080 --bind 127.0.0.1 --directory dist
 
 Open [the static preview](http://127.0.0.1:8080/). Check that two separate browser profiles have independent entries and that reloading retains edits. Only the generated `dist` contents belong on the hosting branch. Never use the repository root, the project directory or a local database as the public web root.
 
-GitHub Pages uses the root of `gh-pages`. Pushing to `main` alone does not release a site update. After a reviewed merge, a maintainer can publish using a fresh worktree. The following commands assume the canonical repository is `origin` and the release branch already exists.
+GitHub Pages serves the root of `gh-pages` at [gentlesummer.com](https://gentlesummer.com/). The mobile refinement release builds from `preview/mobile-refinement` and leaves `main` unchanged. Only the generated client belongs on `gh-pages`. Publishing the source branch alone leaves the live site unchanged. Use a clean source checkout and a separate release worktree. The following commands assume the canonical repository is `origin` and the release branch already exists.
+
+Every production push needs a new version, including a rollback. The release build reads the previous version from the fetched `origin/gh-pages` and increments the patch number, starting at `v1.0.0` after `f7548f4`. Rebuilding against the same Pages parent produces the same number. The version travels with the cached HTML, so More and the sidebar show the running version even offline. Plain `node build-public.mjs` produces a preview label and the .NET client shows Dev.
 
 The production branch has a `CNAME` file containing `gentlesummer.com`. GoDaddy manages DNS. The four A records at `@` point to `185.199.108.153`, `185.199.109.153`, `185.199.110.153` and `185.199.111.153`. The `www` CNAME points to `mattaparthikp.github.io`. A normal code release needs no DNS changes. For a fork, use a separate Pages address and leave the production domain on the canonical repository.
 
 ```sh
 git fetch origin
-git switch main
-git pull --ff-only origin main
-node build-public.mjs
+git switch preview/mobile-refinement
+git pull --ff-only origin preview/mobile-refinement
+git status --short
+git rev-parse HEAD
+node build-public.mjs --release
 node verify-public.mjs
 node verify-mobile.mjs
+node verify-money.mjs
 node verify-net-worth.mjs
 node verify-travel.mjs
 git worktree add --detach ../gentle-summer-release origin/gh-pages
@@ -109,21 +120,30 @@ git -C ../gentle-summer-release add -A
 git -C ../gentle-summer-release diff --cached --stat
 ```
 
-Review the staged files, keep any configured `CNAME`, and check that no API, database or local state is included. Then release.
+Review the staged files, keep any configured `CNAME`, and check that no API, database or local state is included. Confirm the new version in dist/index.html. If Pages advanced, fetch again and rebuild from the new Pages parent before publishing.
 
 ```sh
-git -C ../gentle-summer-release commit -m "Publish tested browser client"
+version=$(node -p 'require("fs").readFileSync("dist/index.html","utf8").match(/<meta name="app-version" content="(v[0-9.]+)">/)[1]') || exit 1
+git -C ../gentle-summer-release commit -m "Publish gentle summer $version from $(git rev-parse --short HEAD)"
 git -C ../gentle-summer-release push origin HEAD:gh-pages
 git worktree remove ../gentle-summer-release
 ```
 
-To roll back a release, revert the affected release commit on a branch based on the latest `origin/gh-pages`, review the diff and push the revert to `gh-pages`. Check HTTPS, the storage notice and a fresh browser profile after deployment. Domain DNS, mail routing and certificate provisioning are separate from the source branch.
+To roll back a release, restore the previous app changes on the source branch while keeping the versioning code. Run the release procedure again so the rollback receives a new number. Check HTTPS, the storage notice and a fresh browser profile after deployment. Domain DNS, mail routing and certificate provisioning are separate from the source branch.
 
 ### Money and savings
 
-**Real savings** records manual deposits and withdrawals. Only record money you have already moved. The tracker does not initiate transfers or add to net worth.
+Use **Expense** or **Income** below the balance. Enter the amount and a name or category, check the date and account, then save. Category suggestions are editable. Choose **Paid less?** on an expense to add the usual price and an optional note. For a ₹100 item bought for ₹80, enter ₹80 under Paid and ₹100 under Usual price. Spending and the account change by ₹80. Discounts shows ₹20. These comparisons are visible in Money and count once toward virtual wishlist progress.
 
-For expenses with a price comparison, Money and category budgets use the usual price. Account balances reflect the amount paid. The ledger is a budgeting view. Use actual payment records for reconciliation.
+Tap a transaction to edit or delete it. Undo is available immediately after deletion. Changing the account, amount or direction reverses the original posting first. The two-arrow button records a transfer between accounts, or to or from Outside. Transfers change balances and appear in history but stay out of income, spending and budgets. The app records movements and never initiates payments.
+
+The arrows beside **Money** change the month. Monthly balance equals income minus ledger spending. Drag across the chart, hover with a mouse or use the arrow keys to read the balance on a particular day. The boat and sun move with the selected date. In dark mode the sun becomes a moon. The line shows the balance, with the exact amount in the readout. The **Spending** bar shows the three largest categories and leaves the remaining share uncoloured. Select the tile to see all categories, then tap a category to filter the list. Search matches the name, category, account or amount within the selected month. Use **View all** for older rows.
+
+Tap **Budget** to set a monthly limit. Leave Category blank for the whole month. The **Budget** tile shows the limit, percentage used and amount left or over. A whole-month limit takes priority. With only category limits, the bar measures spending in those categories against their combined limits. Tap a saved limit to change or remove it. Older recurring limits still apply unless overridden for that month.
+
+**Real savings** tracks money already set aside through manual deposits and withdrawals. Recording a discount never creates a deposit.
+
+Comparisons saved in the private book, including older comparisons, keep their paid amount and discount out of the dashboard. Their usual price appears in spending, budgets and the ledger. Accounts always use the amount paid. Saving a visible comparison from the private editor moves it to that book.
 
 The private wishlist uses virtual progress. Discounts fill open wishes in order. Reordering redistributes that progress. Marking an item bought consumes its share of virtual progress. Enter any actual expense separately. Removing a wish releases progress. Removing a comparison restores the actual price in Money. Previous set-aside marks are retained as history and never create deposits.
 
@@ -134,7 +154,7 @@ The private view uses a local PIN screen lock. Data in browser storage, exported
 1. Open [Gentle Summer](https://gentlesummer.com/) online. If you already have entries, save a backup through **More → Housekeeping → Export JSON** first.
 2. On iPhone, use Safari’s Share menu and choose **Add to Home Screen**. On Android, tap the install icon in the header or use Chrome’s **Install app** or **Add to Home screen**.
 3. Open the new icon online once so the app can cache its files. Check your entries. If the installed app starts empty, use **Import JSON** under Housekeeping to restore your backup. Import replaces the current data.
-4. Open **Money**, enter a name and positive amount, check the date and type, then tap **Add transaction**. Confirm the row appears. If saving fails, keep the form open, free storage and retry. Use the month arrows to see older transactions.
+4. Open **Money** and tap **Expense**. Enter a name and positive amount, check the date and account, then tap **Add expense**. Confirm the row appears. If saving fails, keep the form open, free storage and retry. Use the month arrows to see older transactions.
 
 Use the same installed app each day. Public entries stay on that device in its browser storage. Private browsing, clearing site data, storage eviction or uninstalling may lose them. Keep regular JSON backups. There is no account sync. The app shell and ledger work offline after setup. External catalogues, map tiles and remote images still need connectivity.
 
@@ -194,7 +214,11 @@ The custom App savings module is at the end of apps.js and apps.css. Preserve it
 
 ## Current checkpoint
 
-See the [Watchlist report](03-watch-status.md), [Calendar report](03-calendar-status.md), [Notes and notebooks report](03-notes-status.md), [Tasks report](03-tasks-status.md), [Today / Daybook report](03-today-daybook-status.md), [integration report](04-integrations-status.md) and [rebuild notes](rebuild-notes.md) for implemented behavior, upcoming screens and known issues. The picker startup exception is intentional for source parity. The older README under wwwroot describes a previous version.
+The mobile refinement updates the existing six reconstructed screens and the Money preview. The header includes a theme toggle. Buttons and fields use 6px corners and larger panels use 10px corners. Straight ledger rows, thin dividers and a three-colour rule carry through the phone and desktop layouts. The original serif headings, italic Daybook summaries and monospaced labels use compact sizes on phones. Shared styles and dock behaviour live in `Marginalia/wwwroot/mobile.css` and `mobile.js`.
+
+The update retains the existing storage keys and data format. After a release, open the app online, close all tabs and installed windows for the site, then reopen it to activate the new offline shell. Avoid clearing site data. Entries made on a separate preview domain remain there.
+
+See the [Net worth report](03-finance-net-worth-status.md), [Watchlist report](03-watch-status.md), [Calendar report](03-calendar-status.md), [Notes and notebooks report](03-notes-status.md), [Tasks report](03-tasks-status.md), [Today / Daybook report](03-today-daybook-status.md), [integration report](04-integrations-status.md) and [rebuild notes](rebuild-notes.md) for implemented behavior, upcoming screens and known issues. The picker startup exception is intentional for source parity. The older README under wwwroot describes a previous version.
 
 ## Browser checks
 
@@ -219,6 +243,7 @@ cd ..
 node build-public.mjs
 node verify-public.mjs
 node verify-mobile.mjs
+node verify-money.mjs
 node verify-net-worth.mjs
 node verify-travel.mjs
 ```

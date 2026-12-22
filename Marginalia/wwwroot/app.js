@@ -455,7 +455,7 @@ function viewTasks(filter='all',arg=''){
     groups=Object.entries(g).filter(([,rows])=>rows.length);
   }
   const titles={
-    all:['The ledger.','Every open line, in order of urgency.'],
+    all:['Tasks','All tasks, in order of urgency.'],
     today:['Today.','What actually needs to happen before bed.'],
     upcoming:['Upcoming.','Future you’s problems, neatly arranged.'],
     someday:['Someday.','No date, no pressure, no excuses later.'],
@@ -486,7 +486,7 @@ function viewTasks(filter='all',arg=''){
     <div id="taskList" class="page-lines">
       ${filter!=='done'?writeLine(matchMedia('(max-width:980px)').matches?'Add a task…':'Write a line… e.g. “Review PR fri 2pm !! @Justas ~30m #work”')+syntaxHint:''}
       ${list.length?groups.map(([name,rows])=>(name?chap('\u00a7',name,plural(rows.length,'line'),name==='Carried over'?'late':''):'')+rows.map(taskRow).join('')).join('')
-        : `<p class="blank">${filter==='done'?'Nothing struck through yet. The first tick is the hardest.':'All clear. Enjoy it; it won’t last.'}</p>`}
+        : `<p class="blank"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="7" width="30" height="36"/><rect x="17" y="4" width="14" height="7" fill="var(--surface)"/><path d="m16 26 5 5 11-12" stroke="var(--accent)"/></svg>${search?'No tasks match your search.':filter==='done'?'Nothing struck through yet. The first tick is the hardest.':'All clear. Enjoy it; it won’t last.'}</p>`}
     </div>
     ${filter==='done'&&list.length?'<p><button class="btn danger" id="clearDone">Clear completed</button></p>':''}
   </div>`;
@@ -506,7 +506,7 @@ function viewTasks(filter='all',arg=''){
   bindTaskList($('#taskList'));
 }
 
-const writeLine = ph => `<div class="write"><span class="ln-time">new</span><span class="w-dot"></span><input type="text"
+const writeLine = ph => `<div class="write"><span class="ln-time"><label for="quickInput">new</label></span><span class="w-dot"></span><input type="text"
   id="quickInput" enterkeyhint="done" aria-label="New task"${ph ? ` placeholder="${esc(ph)}"` : ''} autocomplete="off">
     <span class="w-when">
       <label class="w-f"><input type="date" id="qDate"></label>
@@ -858,11 +858,11 @@ function viewToday() {
     <header class="db-head">
       <div class="db-num">${String(now.getDate()).padStart(2, '0')}</div>
       <div class="db-meta">
-        <div class="eyebrow">${now.toLocaleDateString([], { weekday: 'long' })} · ${now.toLocaleDateString([], { month: 'long', year: 'numeric' })}</div>
+        <div class="eyebrow">${now.toLocaleDateString([], { weekday: 'long' })}<span class="day-in-month"> ${now.getDate()}</span> · ${now.toLocaleDateString([], { month: 'long', year: 'numeric' })}</div>
         <h1 class="db-greet">${greeting()}</h1>
         <p class="db-sum">${summary}</p>
       </div>
-      <div class="db-tally" title="Done today out of today’s lines"><b>${doneList.length}</b><span>/${total}</span><em>struck</em></div>
+      <div class="db-tally" style="--done:${total?100*doneList.length/total:0}%" title="Done today out of today’s lines"><b>${doneList.length}</b><span>/${total}</span><em>struck</em></div>
     </header>
     ${dayLine(onLine)}
     <div id="todayTasks" class="page-lines">
@@ -1123,19 +1123,14 @@ function bindEditor(n,book,rerender) {
 
 function mount(fn){
  main.innerHTML='<div class="fade">'+fn()+'</div>';
- const txn=$('form[data-add=transactions]');if(txn)txn.id='txnForm';
 }
 const viewTravel=()=>travelScreen();
-const viewMoney=()=>mount(financeView),viewAssets=viewMoney,viewSubs=viewMoney,viewCoupons=viewMoney,viewPlate=viewMoney;
+const viewAssets=()=>mount(financeView),viewSubs=viewAssets,viewCoupons=viewAssets,viewPlate=viewAssets;
 function makeTask(parsed){
  return {...parsed,id:uid(),created:Date.now(),remind:!!parsed.due,done:false,notified:false,blockedBy:[],subs:[]};
 }
 function ledgerRows(){
  return (db.txns||[]).map(t=>({...t,due:day(t.at||t.due),name:t.note??t.name,category:t.cat??t.category,kind:({in:'Income',out:'Expense',xfer:'Transfer'})[t.type]||t.kind}));
-}
-function envelopes(month){
- const b=db.budgets||{};
- return [...Object.entries(b).filter(([,v])=>typeof v==='number').map(([name,amount])=>({name,amount})),...(b.envelopes||[]).filter(x=>x.month===month)];
 }
 function financeItems(route){
  const items=db[route]||[];
@@ -1165,16 +1160,6 @@ function addEntry(k,x,id){
   db.subs.push({id:x.id,name:x.name,amount:x.amount,cycle:trial?'monthly':x.cycle.toLowerCase(),next,trialEnd:trial?next:null,start:Date.now(),created:Date.now(),paused:false,warned:0,spine:db.subs.length%SPINES});break;
  }
  case 'assets':db.assets.push({...x,cost:x.amount,uses:[],created:Date.now(),spine:db.assets.length%SPINES});break;
- case 'budgets':db.budgets??={};if(x.name==='envelopes'||x.name==='__proto__')return toast('Choose another category.');db.budgets[x.name]=x.amount;break;
- case 'transactions':{
-  if(!x.due)return toast('Choose a date.');
-  if(!Number.isFinite(x.amount)||x.amount<=0)return toast('Enter an amount greater than zero.');
-  db.txns??=[];
-  const t=addTxn({id:x.id,note:x.name,amount:x.amount,at:fromIso(x.due),cat:x.category,type:x.kind==='Expense'?'out':'in',accountId:x.accountId});
-  if(x.cinema&&t.type==='out'&&x.category.trim().toLowerCase()==='entertainment'){
-   t.cinemaId=x.cinema;t.visitId=uid();window.cinemaSyncVisit(db,t);
-  }break;
- }
  case 'visits':
   (db.visits??=[]).push({...x,parent:arg});db.txns??=[];
   addTxn({note:x.name,type:'out',cat:'Entertainment',amount:x.amount,cinemaId:arg,visitId:x.id});
@@ -1196,17 +1181,6 @@ function addEntry(k,x,id){
  default:(db[k]??=[]).push(x);
  }
  const stored=save();
- if(k==='transactions'){
-   if(stored===false){
-     removeTxn(db.txns.find(t=>t.id===x.id));
-     if(db.visits)db.visits=db.visits.filter(v=>v.tx!==x.id);
-     return;
-   }
-   if(x.due.slice(0,7)!==(arg||today().slice(0,7)))location.hash='#/money/'+x.due.slice(0,7);
-   else render();
-   toast('Transaction added',x.name+' · '+cash(x.amount));
-   return;
- }
  render();if(stored!==false)toast('Added.');
 }
 
@@ -2038,26 +2012,6 @@ return function(){
 const amount=field('amount','Amount ₹','number'),nameField=field('name','Name');
 const sum=items=>items.reduce((total,x)=>total+Number(x.amount),0);
 const cash=n=>money(n,Number.isInteger(n)?0:2);
-function ledger(){
- const [,arg]=bindRoute();
- const month=/^\d{4}-(0[1-9]|1[012])$/.test(arg)?arg:today().slice(0,7);
- const shift=n=>{const d=new Date(month+'-01');d.setUTCMonth(d.getUTCMonth()+n);return 'money/'+d.toISOString().slice(0,7)};
- // Project the book price without changing the cash posted to the account.
- const tx=ledgerRows().filter(x=>x.due?.slice(0,7)===month).map(x=>
-   x.kind==='Expense'&&x.deal?.usual>x.amount?{...x,amount:+x.deal.usual}:x
- ).reverse().sort((a,b)=>b.due.localeCompare(a.due));
- const months=`<div class="tabs month-switch"><a aria-label="Previous month" href="#/${shift(-1)}">←</a><b>${monthName(fromIso(month+'-01'))}</b><a aria-label="Next month" href="#/${shift(1)}">→</a><a href="#/money">This month</a></div>`;
- const income=sum(tx.filter(x=>x.kind==='Income')),spent=sum(tx.filter(x=>x.kind==='Expense'));
- const date=month===today().slice(0,7)?today():month+'-01';
- return title('This month','The ledger','Spent '+cash(spent)+' · Income '+cash(income)+' · Kept · '+(income?Math.round(100*(income-spent)/income):0)+'%')+
- months+
- `<a class="reserve-link" href="#/money/reserve">Real savings <span>View balance →</span></a>`+
- form('transactions',nameField+amount.replace('<input','<input inputmode="decimal"')+field('kind','Type',['Expense','Income'])+field('category','Category')+'<label>Account<select name="accountId">'+window.mgAccOpts()+'</select></label>'+field('due','Date','date',date)+(db.cinemas.length?'<label hidden id="cinemaChoice">Cinema<select name="cinema"><option value="">None</option>'+db.cinemas.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('')+'</select></label>':''),'Add transaction')+
- '<section class="txn-list"><h2>Transactions.</h2>'+
- (tx.length?tx.map(x=>`<div class="row"><span><b>${esc(x.name)}</b><small>${esc([x.due,x.category].filter(Boolean).join(' · '))}</small></span><span class="txn-value"><b>${cash(+x.amount)}</b><small>${esc(x.kind)}</small></span>${button('remove:'+x.id,'Remove')}</div>`).join(''):'<p class="muted">No transactions this month.</p>')+'</section>'+
- '<details class="envelope-panel"><summary>Budget envelopes</summary>'+form('budgets',field('name','Category')+amount+field('month','Month','month',month))+
- list(envelopes(month),x=>{const used=sum(tx.filter(t=>t.category===x.name&&t.kind==='Expense'));return row(x.name,ring(used,x.amount)+money(used)+' / '+money(x.amount))})+'</details>';
-}
 // Finance · Net worth
 function loanPlan(a) {
   if (!isLiab(a) || !(a.emi > 0) || a.balance <= 0) return null;
@@ -2171,7 +2125,7 @@ function bindAccountForm() {
     $('#balL').textContent = isLiab(a) ? 'Outstanding' : type === 'lent' ? 'They owe you' : 'Current balance';
     $('#accHint').textContent = plan?.never ? 'That EMI won’t even cover the interest.' :
       plan ? `Cleared in ${plural(plan.n,'month')} · ${money(plan.interest)} total interest.` :
-      'Interest is added on the due day; payments bring it down.';
+      isLiab(a) ? 'Interest is added on the due day. Payments reduce the balance.' : '';
   }
   form.oninput = sync;
   form.onchange = sync;
@@ -2259,7 +2213,7 @@ function viewAccounts() {
   const free = owe.map(loanPlan).filter(p => p?.end).sort((a,b) => b.end - a.end)[0];
   const dues = owe.filter(a => a.due && a.balance > 0 && daysTo(a.due) <= 30).sort((a,b) => a.due - b.due);
   const stats = db.assets.map(assetStats), fund = stats.reduce((s,x) => s + x.saved, 0);
-  let lede = 'Add your bank accounts, cards and loans. Everything else here starts to make sense once it knows what you have.';
+  let lede = 'Add an account to see what you own and what you owe.';
   if (db.accounts.length) {
     if (net < 0) lede = `You owe ${money(-net)} more than you have. ` +
       (free ? `It clears by ${monthName(free.end)} if the EMIs keep going.` : 'Let’s chip at it.');
@@ -2311,7 +2265,6 @@ function renewalMeter(items,total){
  return '<div class="meter"><div class="meter-dial"><svg class="dial" viewBox="0 0 280 280" aria-label="Renewals over the next 30 days" role="img"><circle class="track" cx="140" cy="140" r="106"/>'+ticks+orbs+'<text class="today-l" x="140" y="10">TODAY</text><text class="c-name" x="140" y="146">30 days</text></svg></div><div><span class="odo-l">Upcoming renewals</span><span class="odo-n">'+money(total)+'</span></div></div>';
 }
 function financeView(){const [route]=bindRoute();
- if(route==='money')return ledger();
  const config={
  assets:['Kept',amount+field('due','Warranty ends','date')+field('document','Document reference')],
  subs:['The meter',amount+field('cycle','Cycle',['Monthly','Yearly','Weekly','Quarterly','Trial'])+field('due','Renews','date')],
@@ -2336,10 +2289,6 @@ page.oninput=e=>{
   for(const el of $$('#catalogCards article',page))el.hidden=!el.textContent.toLowerCase().includes(e.target.value.toLowerCase());
   return;
  }
- if($('#cinemaChoice')){
-  const form=e.target.form;
-  if(form?.dataset.add==='transactions')$('#cinemaChoice').hidden=form.elements.category.value.trim().toLowerCase()!=='entertainment'||form.elements.kind.value!=='Expense';
- }
  if(e.target.id==='apSearch'){
   page.querySelectorAll('[data-brand]').forEach(el=>el.hidden=!el.dataset.brand.toLowerCase().includes(e.target.value.trim().toLowerCase()));
   return;
@@ -2356,8 +2305,9 @@ page.onsubmit=e=>{
  addEntry(k,x,id);
 };
 page.onclick=e=>{
- if(e.target.closest('.task.line')||!e.target.dataset.act)return;
- const [act,id]=e.target.dataset.act.split(':');
+ const action=e.target.closest('[data-act]');
+ if(e.target.closest('.task.line')||!action)return;
+ const [act,id]=action.dataset.act.split(':');
  const find=k=>db[k].find(x=>x.id===id);
  const w=db.watched.find(x=>x.id===id)||db.watchlist.find(x=>x.id===id);
  switch(act){
@@ -2381,10 +2331,6 @@ page.onclick=e=>{
   if(db.watchlist.some(x=>x.rewatch&&x.title.toLowerCase()===w.title.toLowerCase()))return toast('Already queued',w.title);
   return queueWatch(w,true);
  case 'rate':{const rating=prompt('Rating out of 10');if(!rating||!(+rating>=0&&+rating<=10))return;w.rating=rating+'/10';break}
- case 'remove':{
-  const txn=find('txns'),source=db;removeTxn(txn);
-  toast('Removed',txn.note||txn.name,[{label:'Undo',fn:()=>{if(source===db){addTxn(txn);save();render()}}}]);break;
- }
  case 'importPlate':for(const x of db.plate||[])if(!db.restaurants.some(r=>r.name===x.name))db.restaurants.push({id:uid(),name:x.name,cuisine:''});break;
  default:return;
  }
@@ -2392,6 +2338,7 @@ page.onclick=e=>{
 };
   // Owner's display name. Keep the original shell and storage identifiers intact.
   $('.brand').textContent='gentle summer.';
+  $('.brand').prepend($('.phone-top a svg').cloneNode(true));
   const displayName=()=>{if(document.title.endsWith('Marginalia'))document.title=document.title.replace(/Marginalia$/,'gentle summer')};
   new MutationObserver(displayName).observe($('title'),{childList:true});
   $('#finNav [data-view="vouchers"]').parentElement.insertAdjacentHTML('afterend','<li><a href="#/referrals" data-view="referrals"><span>App savings</span></a></li>');
@@ -2428,8 +2375,9 @@ page.onclick=e=>{
     else if (view === 'travel') { try { viewTravel(a, b); } catch (err) { console.error(err); main.innerHTML = `<pre style="white-space:pre-wrap;color:#b3261e;padding:24px">${esc(err.stack || err)}</pre>`; } }
     else if (view === 'subs') viewSubs();
     else if (view === 'money') {
-      if(a!=='reserve')viewMoney(a);
-      window.bindMoneyBooks({main,db,uid,esc,cash,today,fromIso,ledgerRows,addTxn,applyTxn,save,render,accOpts},a==='reserve');
+      const ctx={main,db,uid,esc,cash,today,fromIso,ledgerRows,addTxn,applyTxn,save,render,accOpts};
+      if(a!=='reserve')window.mountMoney({...ctx,isCurrent:()=>ctx.db===db,cur,monthName,shortDate,accName,accById,toast,removeTxn},a);
+      window.bindMoneyBooks(ctx,a==='reserve');
     }
     else if (view === 'assets') viewAssets();
     else if (view === 'coupons') viewCoupons();
@@ -2499,9 +2447,13 @@ page.onclick=e=>{
   }
 
   // ---------------------------------------------------------------- chrome
-  const applyTheme = t => { document.documentElement.dataset.theme = t; localStorage.setItem(THEME_KEY, t); };
+  const applyTheme = t => {
+    document.documentElement.dataset.theme = t;
+    $('#phoneTheme').setAttribute('aria-pressed',String(t==='dark'));
+    localStorage.setItem(THEME_KEY, t);
+  };
   applyTheme(localStorage.getItem(THEME_KEY) ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : ''));
-  $('#themeBtn').onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? '' : 'dark');
+  $('#phoneTheme').onclick = $('#themeBtn').onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? '' : 'dark');
 
   addEventListener('scroll', () => {
     const h = document.documentElement;
@@ -2545,7 +2497,7 @@ page.onclick=e=>{
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e' && /^#\/(notes|notebooks\/)/.test(location.hash)) {
       e.preventDefault(); previewMode = !previewMode; render(); return;
     }
-    if($('.book-modal[open]')||$('.private-book'))return;
+    if($('.book-modal[open],.money-sheet[open],.private-book'))return;
     const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName);
     if (e.key === 'Escape' && typing) { document.activeElement.blur(); return; }
     if (typing || e.ctrlKey || e.metaKey || e.altKey || $('#helpDlg').open || !keysOn) return;
@@ -2564,7 +2516,11 @@ page.onclick=e=>{
     else if (k === 'b') { e.preventDefault(); location.hash = '#/notebooks'; setTimeout(() => $('#newNbInput')?.focus(), 30); }
     else if (k === 'w') { e.preventDefault(); if (!$('#watchInput')) location.hash = '#/watch/movie'; setTimeout(() => $('#watchInput')?.focus(), 30); }
     else if (k === 't') { e.preventDefault(); focusQuick(); }
-    else if (k === '/') { e.preventDefault(); ($('#rfSearch') || $('#watchedInput') || $('#txnForm [name=amount]') || $('#quickInput'))?.focus(); }
+    else if (k === '/') {
+      e.preventDefault();
+      if($('.money-page'))return $('[data-new=Expense]').click();
+      ($('#rfSearch') || $('#watchedInput') || $('#quickInput'))?.focus();
+    }
     else if (e.key === '?') $('#helpDlg').showModal();
   });
 
@@ -2573,8 +2529,7 @@ page.onclick=e=>{
   const resumeDay=()=>{
     const next=today();
     if(next===displayDay)return;
-    const form=$('#txnForm');
-    if(form && (form.elements.name.value||form.elements.amount.value||form.elements.category.value))return;
+    if($('.money-sheet[open]'))return;
     if($('#quickInput')?.value||$('#qDate')?.value||$('#qTime')?.value)return;
     if($('#accForm') && ($('#accForm').matches(':focus-within') || $('#accForm').elements.name.value ||
       $('#accForm').elements.balance.value || $('.acc-pay:not([hidden])')))return;

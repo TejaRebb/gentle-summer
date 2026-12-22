@@ -33,12 +33,42 @@ const snap=async name=>{
     await page.screenshot({path:join(process.env.PHONE_PREVIEW,name+'.png'),fullPage:true})
   }
 }
+async function checkCorners(route){
+  const issues=await page.evaluate(()=>{
+    const issues=[]
+    for(const [selector,radius] of [
+      ['.phone-top,#mobileDock,.txn-list .row','0px'],
+      ['.task.line .check','3px'],
+      ['.phone-add,#taskSearch,#newNote,#accForm .btn','6px'],
+      ['.daybook .write,#todayTasks .blank,#accForm','10px'],
+      ['.money-page .money-card','12px'],
+      ['.money-sheet[open]','15px 15px 0px 0px'],
+      ['#txnForm .btn','7px'],
+      ['#mobileMenu[open]','12px 12px 0px 0px']
+    ]){
+      for(const el of document.querySelectorAll(selector)){
+        if(!el.getClientRects().length)continue
+        const actual=getComputedStyle(el).borderRadius
+        if(actual!==radius)issues.push({element:el.id||el.className||el.tagName,actual,expected:radius})
+      }
+    }
+    return issues
+  })
+  assert.deepEqual(issues,[],route+' corner styles')
+}
 const tap=s=>page.locator(s).first().tap()
 try{
   await launch(16)
+  const version=await page.getAttribute('meta[name=app-version]','content')
   await page.waitForFunction(()=>navigator.serviceWorker.controller)
   assert.equal(await page.evaluate(async()=> (await (await fetch('app.webmanifest')).json()).display),'standalone')
   await snap('today')
+  await checkCorners('Today')
+  assert.equal(await page.locator('.db-sum').evaluate(el=>getComputedStyle(el).fontStyle),'italic')
+  assert.equal(await page.locator('.db-greet').evaluate(el=>getComputedStyle(el).fontFamily),await page.locator('.phone-top a').evaluate(el=>getComputedStyle(el).fontFamily))
+  await tap('#phoneTheme')
+  assert.equal(await page.getAttribute('#phoneTheme','aria-pressed'),'true')
+  await tap('#phoneTheme')
   await tap('#homeInstall')
   await tap('#installHelp button')
   assert.ok(await page.locator('.db-greet').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)<=28))
@@ -66,9 +96,14 @@ try{
   console.log('Compact header, press feedback, active tab, task filter row, reduced motion and sheet dismissal passed.')
   await tap('#mobileDock button')
   await snap('menu')
+  assert.equal(await page.innerText('.menu-head .app-version'),version)
+  assert.ok(await page.isVisible('.menu-head .app-version'))
+  await checkCorners('More')
   await tap('#mobileMenu a[data-view=money]')
-  await page.waitForSelector('#txnForm')
+  await page.waitForSelector('.flow-top [data-new=Expense]')
   const enter=async(name,amount)=>{
+    await tap('.flow-top [data-new=Expense]')
+    await checkCorners('Transaction entry')
     await page.fill('#txnForm [name=name]',name)
     await page.fill('#txnForm [name=amount]',amount)
     await page.fill('#txnForm [name=category]','Travel')
@@ -76,13 +111,33 @@ try{
   }
   await enter('Bus ticket','275.50')
   await page.waitForSelector('.txn-list .row')
+  assert.equal(await page.innerText('.flow-top strong'),'-₹275.50')
+  assert.equal(await page.innerText('.spending-item span'),'Travel')
+  assert.equal(await page.isVisible('#txnForm'),false)
   await snap('money')
+  await checkCorners('Money')
+  assert.equal(await page.locator('.spending-bar i').count(),1)
+  await tap('.txn-list .row')
+  await tap('.m-remove')
+  assert.equal(await page.locator('.txn-list .row').count(),0)
+  await tap('#toasts button')
+  await page.waitForSelector('.txn-list .row')
+  await tap('[aria-label="Previous month"]')
+  await page.waitForSelector(".reset-month")
+  assert.equal(await page.innerText('.flow-top strong'),'₹0')
+  await tap('.reset-month')
+  await page.waitForSelector('.txn-list .row')
   await context.close()
   await launch(17,true)
+  await tap('#mobileDock button')
+  assert.equal(await page.innerText('.menu-head .app-version'),version)
+  await tap('#closeMenu')
   await tap('#mobileDock a[href="#/money"]')
   assert.match(await page.innerText('.txn-list'),/Bus ticket/)
   assert.match(await page.innerText('.txn-list'),/275.50/)
+  await tap('.flow-top [data-new=Expense]')
   assert.equal(await page.inputValue('#txnForm [name=due]'),'2026-12-17')
+  await tap('.m-title button')
   await enter('Train','100')
   await page.reload()
   await page.waitForSelector('.txn-list')
@@ -116,7 +171,7 @@ try{
       await page.evaluate(hash=>location.hash=hash,hash)
       await page.waitForFunction(hash=>document.querySelector('.toc a.active[href="'+hash+'"]'),hash)
       await page.waitForTimeout(60)
-      if(width===390)await snap(hash.split('/')[1])
+      if(width===390){await snap(hash.split('/')[1]);await checkCorners(hash)}
       const bad=await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)
       if(bad>1)wide.push([hash,width,bad])
       assert.equal(await page.locator('main > pre').count(),0,hash)
@@ -126,7 +181,7 @@ try{
   assert.deepEqual(wide,[])
   await page.setViewportSize({width:390,height:844})
   await page.goto(base+'#/money/savings')
-  await page.waitForSelector('#txnForm')
+  await page.waitForSelector('.flow-top [data-new=Expense]')
   const db=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('marginalia.v1')))
   const click=op=>tap('[data-book="'+op+'"]')
   const submit=async data=>{
@@ -145,7 +200,7 @@ try{
     await page.waitForSelector('.private-book')
   }
   const hidden=async()=>{
-    await page.waitForSelector('#txnForm')
+    await page.waitForSelector('.flow-top [data-new=Expense]')
     assert.doesNotMatch(await page.innerText('body'),/Quiet savings|Wishlist|Track savings|Handset|₹700|₹1,300|Voucher used/i)
   }
   await hidden()
@@ -245,7 +300,8 @@ try{
     localStorage.setItem('marginalia.v1',JSON.stringify(d))
   })
   await page.reload()
-  await page.getByText('₹999',{exact:true}).waitFor()
+  if(await page.isVisible('.m-more'))await tap('.m-more')
+  await page.locator('.txn-list').getByText('₹999',{exact:true}).waitFor()
   await unlock()
   await click('receipts')
   await page.getByText(/Previously marked set aside/).waitFor()

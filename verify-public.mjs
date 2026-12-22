@@ -25,6 +25,10 @@ try{
     await page.goto(base+'#/referrals')
     await page.waitForSelector('.rf-empty')
     assert.match(await page.innerText('nav'),/Saved in this browser only/)
+    const version=await page.getAttribute('meta[name=app-version]','content')
+    assert.match(version,/^(v\d+\.\d+\.\d+|Preview [a-f0-9]{7})$/)
+    assert.equal(await page.innerText('nav.toc .app-version'),version)
+    assert.ok(await page.isVisible('nav.toc .app-version'))
     return page
   }
   const page=await visit()

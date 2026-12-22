@@ -1,14 +1,27 @@
 // Build only the browser client. No database, exports, appsettings or server files.
 import {readFileSync,writeFileSync,mkdirSync,readdirSync,existsSync} from 'node:fs'
 import {createHash} from 'node:crypto'
+import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
 const root=fileURLToPath(new URL('.',import.meta.url))
 const src=join(root,'Marginalia','wwwroot'), out=join(root,'dist')
+// Number releases from the Pages parent. Retrying a build before a push is idempotent.
+function nextRelease(){
+  const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim()
+  const base=git('rev-parse','--verify','refs/remotes/origin/gh-pages')
+  if(base==='f7548f4276fb944ef91a69f1a9672569337a3ce0')return 'v1.0.0' // Last unnumbered release
+  const previous=git('show',base+':index.html').match(/<meta name="app-version" content="v(\d+\.\d+)\.(\d+)">/)
+  assert(previous,'Missing production version. Check origin/gh-pages before releasing.')
+  return 'v'+previous[1]+'.'+(Number(previous[2])+1)
+}
+const args=process.argv.slice(2)
+assert(!args.length || (args.length===1 && args[0]==='--release'),'Usage: node build-public.mjs [--release]')
+const release=args.length ? nextRelease() : null
 let html=readFileSync(join(src,'index.html'),'utf8')
 const files=[...html.matchAll(/(?:href|src)="([\w.-]+\.(?:css|js))(\?[^"]*)?"/g)]
-assert.equal(files.length,37,'Review the web asset list before publishing')
+assert.equal(files.length,39,'Review the web asset list before publishing')
 const extras=['app.webmanifest','icon-180.png','icon-192.png','icon-512.png']
 const allowed=new Set([...extras,'sw.js','index.html','.nojekyll',...files.map(m=>m[1])])
 if(existsSync(out))for(const file of readdirSync(out))assert(allowed.has(file),'Unexpected file in dist: '+file)
@@ -58,6 +71,11 @@ html=html.replace('</head>',`<link rel="manifest" href="app.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 </head>`)
+const label=release || 'Preview '+createHash('sha256').update(html).digest('hex').slice(0,7)
+const slot='<small class="app-version">Dev</small>'
+assert.equal(html.split(slot).length,3,'Expected desktop and mobile version labels')
+html=html.replaceAll(slot,`<small class="app-version">${label}</small>`)
+         .replace('</head>',`<meta name="app-version" content="${label}">\n</head>`)
 writeFileSync(join(out,'index.html'),html)
 for(const asset of extras)writeFileSync(join(out,asset),readFileSync(join(root,'pwa',asset)))
 const worker=readFileSync(join(root,'pwa','worker.js'),'utf8')
@@ -68,4 +86,4 @@ for(const asset of extras)digest.update(readFileSync(join(out,asset)))
 const version=digest.digest('hex').slice(0,16)
 writeFileSync(join(out,'sw.js'),`const VERSION='${version}', FILES=${JSON.stringify(precache)};\n`+worker)
 writeFileSync(join(out,'.nojekyll'),'')
-console.log('Public client built in dist, '+allowed.size+' files')
+console.log('Public client '+label+' built in dist, '+allowed.size+' files')

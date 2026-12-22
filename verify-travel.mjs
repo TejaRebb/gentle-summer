@@ -169,7 +169,7 @@ async function planning(){
   await page.click('.lede [data-tv=trip]');await page.click('.tv-sheet .bk-delete');await page.waitForSelector('.tv-new')
   assert.equal((await db()).plans.length,0)
   await undo('Trip deleted');const again=await db();assert.equal(again.trips.length,1);assert.equal(again.plans.length,9)
-  await go('money');await page.waitForSelector('#txnForm');assert.equal(await page.locator('.txn-list .row').count(),0);await fits()
+  await go('money');await page.waitForSelector('.flow-top [data-new=Expense]');assert.equal(await page.locator('.txn-list .row').count(),0);await fits()
   console.log('Dates, places, paced search, reorder, move, Undo, bookings, map pins and trip money passed.')
 }
 

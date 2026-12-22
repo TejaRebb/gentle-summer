@@ -20,6 +20,7 @@ A personal notebook that runs in the browser: vanilla JavaScript and CSS, no bun
 | --- | --- |
 | `Marginalia/wwwroot/app.js` | Storage, routing, Today, Tasks, Notes, Calendar, Watch, Finance |
 | `Marginalia/wwwroot/trips.js` | Trip planner. See [03-travel-status.md](03-travel-status.md) |
+| `Marginalia/wwwroot/money.js`, `money.css` | Money dashboard, transaction editor and budgets |
 | `Marginalia/wwwroot/apps.js`, `savings.js` | App savings, Money books |
 | `build-public.mjs`, `pwa/` | Public build in `dist`, offline worker |
 | `verify-*.mjs` | Browser checks |
@@ -35,7 +36,7 @@ npm run build
 npm run check
 ```
 
-`npm run check` runs the four suites that use `dist`. The other suites need .NET 10 and run from `Marginalia/`, as listed in the README. `verify04-app` and `verify04-extra` use short fixed waits and can fail on a slow machine. Compare with an unchanged checkout before blaming your change.
+`npm run check` runs the five suites that use `dist`. The other suites need .NET 10 and run from `Marginalia/`, as listed in the README. `verify04-app` and `verify04-extra` use short fixed waits and can fail on a slow machine. Compare with an unchanged checkout before blaming your change.
 
 ## Skills
 
