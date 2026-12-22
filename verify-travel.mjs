@@ -45,7 +45,13 @@ async function start({map=true,search=true,...options}={}){
   const t={context,page,net,
     db:()=>page.evaluate(()=>JSON.parse(localStorage.getItem('marginalia.v1'))),
     go:async hash=>{await page.evaluate(h=>location.hash=h,'#/'+hash);await page.waitForTimeout(40)},
-    seed:async patch=>{await page.evaluate(p=>{const d=JSON.parse(localStorage.getItem('marginalia.v1'))||{notebooks:[],notes:[],tasks:[],assets:[],budgets:{},settings:{}};localStorage.setItem('marginalia.v1',JSON.stringify({...d,...p}))},patch);await page.reload();await page.waitForSelector('main h1')},
+    // Leave the app first, or a save still in flight could overwrite the made-up data.
+    seed:async patch=>{
+      const back=page.url()
+      await page.goto(base+'icon-192.png')
+      await page.evaluate(p=>{const d=JSON.parse(localStorage.getItem('marginalia.v1'))||{notebooks:[],notes:[],tasks:[],assets:[],budgets:{},settings:{}};localStorage.setItem('marginalia.v1',JSON.stringify({...d,...p}))},patch)
+      await page.goto(back);await page.waitForSelector('main h1')
+    },
     names:day=>page.locator(`.tv-list[data-day="${day}"] .tv-item b`).allInnerTexts(),
     toast:title=>page.locator('.toast',{hasText:title}).last(),
     undo:async title=>{const box=page.locator('.toast',{hasText:title}).last();await box.getByText('Undo').click();await box.waitFor({state:'detached'})},
@@ -278,11 +284,80 @@ async function offline(){
   await page.keyboard.press('Escape');assert.deepEqual(await names('2026-12-20'),['Pier']);assert.equal((await db()).plans.length,3)
   console.log('Failed map, offline launch, offline edits, offline search and failed writes passed.')
 }
+async function edits(){
+  const {page,go,seed,db,names,sheet,undo,toast}=await start()
+  const D='2027-01-10',closed=()=>page.locator('.tv-sheet').waitFor({state:'detached'})
+  const open=async(tab,plans=[],more={})=>{await seed({trips:[trip('e','Edits',D,'2027-01-12',more)],plans});await go('travel/e/'+tab);await page.waitForSelector('.tv')}
+  const plan=async id=>(await db()).plans.find(x=>x.id===id)
+  const row=name=>page.locator('.tv-item',{hasText:name})
+  const note=(id,name,day='')=>({id,parent:'e',tab:'story',name,day}),sock=id=>({id,parent:'e',tab:'pack',name:'Socks '+id})
+  const checks={
+    'a half-typed note survives editing another note':async()=>{
+      await open('story',[note('n','First')]);await page.fill('.tv form textarea','Half a thought')
+      await page.locator('.tv form select').selectOption('2027-01-11')
+      await page.click('[data-tv=note]');await sheet({name:'First, edited'});await closed()
+      assert.equal(await page.inputValue('.tv form textarea'),'Half a thought')
+      assert.equal(await page.locator('.tv form select').inputValue(),'2027-01-11')
+    },
+    'half-typed text survives Undo and is cleared after Add':async()=>{
+      await open('pack',[sock('1')]);await page.click('[data-tv=remove]');await page.fill('.tv form [name=name]','Rain');await undo('Removed')
+      assert.equal(await page.inputValue('.tv form [name=name]'),'Rain')
+      await page.click('.tv form .btn');await row('Rain').waitFor();assert.equal(await page.inputValue('.tv form [name=name]'),'')
+    },
+    'editing a place or note outside the dates keeps its day':async()=>{
+      await open('days',[place('p','e','2027-02-20','Far'),place('q','e','2027-02-21','Farther')])
+      await row('Farther').locator('.tv-name').click();await sheet({note:'Call first'});await closed();assert.equal((await plan('q')).day,'2027-02-21')
+      await row('Farther').locator('.tv-grip').focus();await page.keyboard.press('ArrowUp')
+      assert.deepEqual(await names(''),['Farther','Far']);assert.equal((await plan('q')).day,'2027-02-21')
+      await open('story',[note('n','Later','2027-02-20')]);await page.click('[data-tv=note]');await sheet({name:'Later on'});await closed()
+      assert.equal((await plan('n')).day,'2027-02-20')
+    },
+    'editing a trip keeps a separate place':async()=>{
+      await open('days',[],{name:'Summer break',place:'Testville'});await page.click('.lede [data-tv=trip]');await sheet({budget:'900'});await closed()
+      const t=(await db()).trips[0];assert.equal(t.name,'Summer break');assert.equal(t.place,'Testville')
+    },
+    'an older Undo cannot wipe a newer edit':async()=>{
+      await open('days',[place('p','e',D,'Pier')])
+      await row('Pier').locator('.tv-name').click();await sheet({note:'One'});await closed()
+      await row('Pier').locator('.tv-name').click();await sheet({est:'500'});await closed()
+      await page.locator('.toast',{hasText:'Place saved'}).first().getByText('Undo').click()
+      const p=await plan('p');assert.equal(p.note,'One');assert.equal(p.est,undefined)
+    },
+    'undoing a new trip cannot strand its places':async()=>{
+      await seed({trips:[],plans:[]});await go('travel');await page.fill('form[data-add=trips] [name=name]','Brief')
+      for(const k of ['due','end'])await page.locator(`form[data-add=trips] [name=${k}]`).evaluate((el,v)=>{el.value=v},D)
+      await page.click('form[data-add=trips] .btn');await page.waitForSelector('#tvName')
+      await page.fill('#tvName','Pier');await page.press('#tvName','Enter');await row('Pier').waitFor()
+      assert.equal(await toast('Trip created').count(),0)
+    },
+    'keyboard focus stays on a ticked item':async()=>{
+      await open('pack',[sock('1'),sock('2')]);await page.locator('[data-id="2"] .check').focus();await page.keyboard.press('Space')
+      assert.equal(await page.evaluate(()=>document.activeElement.closest('[data-id]')?.dataset.id),'2');assert.equal((await plan('2')).done,true)
+    },
+    'a past trip with only a packing list is not blank':async()=>{
+      await seed({trips:[trip('z','Done','2026-12-01','2026-12-02')],plans:[{...sock('1'),parent:'z'}]});await go('travel/z')
+      await page.getByText('Nothing written down.').waitFor({timeout:1500})
+    },
+    'a same-day arrival shows its time':async()=>{
+      await open('days',[{id:'b',parent:'e',tab:'book',kind:'Train',name:'Sample Express',day:D,time:'09:00',endDay:D,endTime:'12:15'}])
+      assert.match(await page.innerText('.tv-book'),/departs · 9:00 am · arrives 12:15 pm/i)
+    },
+    'a failed write keeps the typed place':async()=>{
+      await open('days');await page.evaluate(()=>{Storage.prototype.setItem=()=>{throw new Error('Simulated quota')}})
+      await page.fill('#tvName','Pier');await page.press('#tvName','Enter');await page.getByText('Save failed',{exact:true}).waitFor()
+      assert.equal(await page.inputValue('#tvName'),'Pier')
+    }
+  }
+  const failed=[]
+  for(const [name,check] of Object.entries(checks))try{await check()}catch(e){failed.push(name+': '+e.message.split('\n')[0])}
+  assert.deepEqual(failed,[])
+  console.log('Half-typed text, kept dates, overlapping Undo, focus and failed adds passed.')
+}
 const run=async(name,fn)=>{try{await fn()}catch(e){e.message=name+': '+e.message;throw e}}
 try{
   const spare='/opt/pw-browsers/chromium'
   browser=await chromium.launch(existsSync(chromium.executablePath())||!existsSync(spare)?{}:{executablePath:spare})
-  const results=await Promise.allSettled([run('planning',planning),run('touch',touch),run('older',older),run('offline',offline)])
+  const results=await Promise.allSettled([run('planning',planning),run('touch',touch),run('older',older),run('offline',offline),run('edits',edits)])
   const failed=results.filter(r=>r.status==='rejected')
   for(const f of failed)console.error(f.reason)
   assert.equal(failed.length,0,failed.length+' travel scenarios failed')
