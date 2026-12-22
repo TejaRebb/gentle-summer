@@ -8,7 +8,7 @@ Paste this paragraph into the next chat and attach the next screen’s reference
 
 ## Mobile refinement checkpoint
 
-The first mobile release used source `d6bf77e` and Pages commit `f7548f4`. The follow-up softens controls and panels. Continue from the tip of `preview/mobile-refinement`. The release uses a separate commit on `gh-pages`. Check the remote refs and deployed assets before reporting what is live. Keep `main` unchanged for this release.
+The first mobile release used source `d6bf77e` and Pages commit `f7548f4`. The v1.0.0 follow-up softens controls and panels and introduces automatic release numbering. Continue from the tip of `preview/mobile-refinement`. The release uses a separate commit on `gh-pages`. Check the remote refs and deployed assets before reporting what is live. Keep `main` unchanged for this release.
 
 - Today and Tasks share the compact entry row. Keep Today’s field free of placeholder text, the accessible New task label and the date and time controls. The phone header and the desktop sidebar share the sun mark and three-colour rule.
 - Money shows a daily running total and a horizontal category chart. Both use ledger prices and exclude transfers. The first three transactions are visible immediately. Preserve the heading gesture for the private view and the slash shortcut that expands transaction entry.
@@ -27,6 +27,8 @@ The first mobile release used source `d6bf77e` and Pages commit `f7548f4`. The f
 - db.bookLock controls screen access. It does not encrypt stored data or exports. Keep the disclosure visible during setup. Run the mobile test in a disposable profile.
 
 ## Mobile and offline release
+
+Every production push must get a new version. Fetch `origin/gh-pages` and use `node build-public.mjs --release` before the checks below. The build reads the last Pages version, increments the patch number and embeds it in the offline shell. Plain builds are previews. Verify the new number in More next to Sections and below the desktop wordmark. Include it in the Pages commit and the deployment report. If Pages advances during testing, rebuild against the updated parent. Keep this process for rollbacks too.
 
 - At 980px and below, mobile.css and mobile.js provide a dock, a More dialog using the existing navigation and a single-pane note editor. Check touch controls, date entry and safe areas when adding screens.
 - Keep the original serif headings, italic Daybook summaries, monospaced labels and system sans stack in styles.css. Use the shared corner sizes in mobile.css. Small markers use 3px, buttons and fields use 6px, and panels use 10px. The More sheet rounds only its top corners to 12px. Keep the phone header, bottom navigation, ledger rows and dividers straight. Keep phone page headings around 21–24px and body text around 13–14px. Keep the larger wordmark, theme toggle and touch targets. The dock indicator follows the active route. Press ripples, page transitions and sheet entrances respect reduced motion. Drag the header down to dismiss More. The task filter row scrolls horizontally to reveal the active filter.

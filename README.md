@@ -15,7 +15,8 @@ The application is called **gentle summer**. The solution, .NET namespace and lo
 | Record money actually set aside | [Money → Real savings](https://gentlesummer.com/#/money/reserve) |
 | Track app benefits | Open Finance → App savings. The original `#/referrals` URL remains valid. |
 | Back up an installation | Housekeeping → Export JSON. Keep this file outside the repository. |
-| Reproduce a release | Run `node build-public.mjs` from the root and test `dist` before publishing. |
+| Check the installed version | Open More on mobile or look under the wordmark in the desktop sidebar. |
+| Build the next release | Fetch `origin/gh-pages`, run `node build-public.mjs --release` and test `dist` before publishing. |
 
 Use `https://gentlesummer.com` consistently. The old GitHub Pages address, localhost and the custom domain each have separate browser storage. Switching addresses does not transfer any entries. Keep a JSON backup before moving data or clearing browser storage.
 
@@ -92,6 +93,8 @@ Open [the static preview](http://127.0.0.1:8080/). Check that two separate brows
 
 GitHub Pages serves the root of `gh-pages` at [gentlesummer.com](https://gentlesummer.com/). The mobile refinement release builds from `preview/mobile-refinement` and leaves `main` unchanged. Only the generated client belongs on `gh-pages`. Publishing the source branch alone leaves the live site unchanged. Use a clean source checkout and a separate release worktree. The following commands assume the canonical repository is `origin` and the release branch already exists.
 
+Every production push needs a new version, including a rollback. The release build reads the previous version from the fetched `origin/gh-pages` and increments the patch number, starting at `v1.0.0` after `f7548f4`. Rebuilding against the same Pages parent produces the same number. The version travels with the cached HTML, so More and the sidebar show the running version even offline. Plain `node build-public.mjs` produces a preview label and the .NET client shows Dev.
+
 The production branch has a `CNAME` file containing `gentlesummer.com`. GoDaddy manages DNS. The four A records at `@` point to `185.199.108.153`, `185.199.109.153`, `185.199.110.153` and `185.199.111.153`. The `www` CNAME points to `mattaparthikp.github.io`. A normal code release needs no DNS changes. For a fork, use a separate Pages address and leave the production domain on the canonical repository.
 
 ```sh
@@ -100,7 +103,7 @@ git switch preview/mobile-refinement
 git pull --ff-only origin preview/mobile-refinement
 git status --short
 git rev-parse HEAD
-node build-public.mjs
+node build-public.mjs --release
 node verify-public.mjs
 node verify-mobile.mjs
 node verify-net-worth.mjs
@@ -110,7 +113,7 @@ git -C ../gentle-summer-release add -A
 git -C ../gentle-summer-release diff --cached --stat
 ```
 
-Review the staged files, keep any configured `CNAME`, and check that no API, database or local state is included. Then release.
+Review the staged files, keep any configured `CNAME`, and check that no API, database or local state is included. Confirm the new version in dist/index.html. If Pages advanced, fetch again and rebuild from the new Pages parent before publishing.
 
 ```sh
 git -C ../gentle-summer-release commit -m "Publish tested browser client"
@@ -118,7 +121,7 @@ git -C ../gentle-summer-release push origin HEAD:gh-pages
 git worktree remove ../gentle-summer-release
 ```
 
-To roll back a release, revert the affected release commit on a branch based on the latest `origin/gh-pages`, review the diff and push the revert to `gh-pages`. Check HTTPS, the storage notice and a fresh browser profile after deployment. Domain DNS, mail routing and certificate provisioning are separate from the source branch.
+To roll back a release, restore the previous app changes on the source branch while keeping the versioning code. Run the release procedure again so the rollback receives a new number. Check HTTPS, the storage notice and a fresh browser profile after deployment. Domain DNS, mail routing and certificate provisioning are separate from the source branch.
 
 ### Money and savings
 

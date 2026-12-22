@@ -1,5 +1,8 @@
 /* Shared mobile shell and touch controls. */
 .phone-top,#mobileDock{display:none}
+.app-version{font:11px/1.4 var(--mono);color:var(--muted);white-space:nowrap}
+.shell>nav.toc .sub{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;justify-content:space-between}
+.menu-head .app-version{margin-left:4px;vertical-align:middle}
 .txn-list b,.txn-list small{display:block}
 .txn-list b{font-weight:500}
 .txn-list small{font-size:12px;color:var(--muted)}
